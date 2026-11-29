@@ -1,17 +1,25 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {motion} from 'framer-motion'
-import {ArrowUpRight,ShieldCheck} from 'lucide-react'
+import Image from 'next/image'
+import styles from './connect.module.css'
+import {ArrowRight} from 'lucide-react'
 import {useUserData} from '@/components/app/hooks/useUserData'
 import {LoginScreen} from '@/components/app/LoginScreen'
 import {supabaseAuth} from '@/components/app/services/supabaseAuth'
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from '@/components/app/constants'
 import {loginTranslations} from './translations'
-const copy={
- fr:['Continuer vers Noverive','Votre compte Ava. Un nouveau monde.','Seule votre identité est transmise au jeu. Vos abonnements et vos soldes Ava restent séparés.','Connexion…','Changer de compte','La connexion a expiré. Reprenez depuis Noverive.','Retour à Noverive','Connexion sécurisée'],
- en:['Continue to Noverive','Your Ava account. A new world.','Only your identity is shared with the game. Your Ava subscriptions and balances stay separate.','Connecting…','Switch account','This sign-in expired. Start again from Noverive.','Back to Noverive','Secure sign-in'],
- es:['Continuar a Noverive','Tu cuenta Ava. Un mundo nuevo.','Solo tu identidad se comparte con el juego. Tus suscripciones y saldos de Ava permanecen separados.','Conectando…','Cambiar de cuenta','La conexión ha caducado. Vuelve a empezar desde Noverive.','Volver a Noverive','Conexión segura'],
- de:['Weiter zu Noverive','Dein Ava-Konto. Eine neue Welt.','Nur deine Identität wird an das Spiel übermittelt. Ava-Abonnements und Guthaben bleiben getrennt.','Verbindung…','Konto wechseln','Die Anmeldung ist abgelaufen. Starte erneut bei Noverive.','Zurück zu Noverive','Sichere Anmeldung']
+const copy = {
+ fr: {title:'Connexion à Noverive', intro:'Ava vérifie votre adresse e-mail, puis vous revenez dans le jeu.',ready:'Revenir sur Noverive', detail:'Votre compte Ava permet de vous connecter au jeu. Seule votre identité est transmise à Noverive.',continue:'Continuer vers Noverive',change:'Changer de compte',returning:'Retour vers Noverive…',opening:'Ouverture de votre session de jeu.',expired:'Connexion expirée',expiredHint:'Relancez la connexion depuis Noverive.',retry:'Reprendre la connexion',error:'Impossible de rejoindre Noverive pour le moment. Réessayez.'},
+ en: {title:'Sign in to Noverive', intro:'Ava verifies your email address, then you return to the game.',ready:'Return to Noverive',detail:'Your Ava account lets you sign in to the game. Only your identity is shared with Noverive.',continue:'Continue to Noverive',change:'Switch account',returning:'Returning to Noverive…',opening:'Opening your game session.',expired:'Sign-in expired',expiredHint:'Start sign-in again from Noverive.',retry:'Restart sign-in',error:'Could not connect to Noverive. Please try again.'},
+ es: {title:'Accede a Noverive', intro:'Ava verifica tu dirección de correo y después vuelves al juego.',ready:'Volver a Noverive',detail:'Tu cuenta Ava te permite acceder al juego. Solo se comparte tu identidad con Noverive.',continue:'Continuar a Noverive',change:'Cambiar de cuenta',returning:'Volviendo a Noverive…',opening:'Abriendo tu sesión de juego.',expired:'La sesión de acceso ha caducado',expiredHint:'Vuelve a iniciar sesión desde Noverive.',retry:'Volver a iniciar sesión',error:'No se ha podido conectar con Noverive. Inténtalo de nuevo.'},
+ de: {title:'Bei Noverive anmelden', intro:'Ava bestätigt deine E-Mail-Adresse. Anschließend kehrst du ins Spiel zurück.',ready:'Zurück zu Noverive',detail:'Mit deinem Ava-Konto meldest du dich im Spiel an. Nur deine Identität wird an Noverive übermittelt.',continue:'Weiter zu Noverive',change:'Konto wechseln',returning:'Zurück zu Noverive…',opening:'Deine Spielsitzung wird geöffnet.',expired:'Anmeldung abgelaufen',expiredHint:'Starte die Anmeldung bei Noverive erneut.',retry:'Anmeldung neu starten',error:'Die Verbindung zu Noverive ist fehlgeschlagen. Bitte versuche es erneut.'}
+}
+function BrandBridge({returning}: {returning: boolean}) {
+ return <div className={styles.bridge}>
+  <figure className={styles.brand}><Image src="/noverive-brand/n-logo-v1.png" alt="" width={60} height={60} priority/><figcaption>Noverive</figcaption></figure>
+  <span aria-hidden="true" className={returning ? styles.track+' '+styles.returning : styles.track}/>
+  <figure className={styles.brand}><Image src="/noverive-brand/ava-128.png" alt="" width={60} height={60} priority/><figcaption>Ava</figcaption></figure>
+ </div>
 }
 type Language=keyof typeof copy
 export default function NoveriveConnect(){
@@ -36,7 +44,14 @@ export default function NoveriveConnect(){
   setLang(Object.prototype.hasOwnProperty.call(copy,language)?language as Language:'fr')
   setState(value&&/^[-_a-zA-Z0-9]{43}$/.test(value)?value:'')
  },[])
- useEffect(()=>{document.documentElement.lang=lang},[lang])
+ useEffect(()=>{document.documentElement.lang=lang;document.title=copy[lang].title+' · Ava'},[lang])
+ useEffect(()=>{
+  function handleReturn(event: PageTransitionEvent) {
+   if(event.persisted)setBusy(false)
+  }
+  window.addEventListener('pageshow',handleReturn)
+  return ()=>window.removeEventListener('pageshow',handleReturn)
+ },[])
  const t=copy[lang]
  async function connect(){
   if(busy||!state||!auth.user)return
@@ -51,15 +66,25 @@ export default function NoveriveConnect(){
    const input=document.createElement('input');input.type='hidden';input.name='assertion';input.value=result.assertion;form.append(input);document.body.append(form);form.submit()
   }catch{setError(true);setBusy(false)}
  }
- if(state===null)return null
- if(state&&!auth.user)return <div translate="no"><LoginScreen challenge={state} language={lang} translations={loginTranslations[lang]} loading={auth.loginLoading} error={auth.loginError} onOtpRequest={auth.requestOtp} onOtpVerify={auth.verifyOtp} onMfaVerify={auth.verifyMfa}/></div>
- return <main translate="no" className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-white">
-  <motion.section initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} className="w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.04] p-8 sm:p-12">
-   <div className="flex items-center justify-between"><span className="text-sm font-semibold tracking-widest text-rose-400">AVA → NOVERIVE</span><ShieldCheck className="text-rose-400" aria-label={t[7]}/></div>
-   <h1 className="mt-8 text-3xl font-black tracking-tight">{t[1]}</h1><p className="mt-4 leading-relaxed text-slate-400">{t[2]}</p>
-   {state&&<><p className="mt-6 break-all text-sm text-slate-300">{auth.user?.email}</p><button onClick={connect} disabled={busy} className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-rose-500 px-5 py-4 font-semibold disabled:opacity-50"><span>{busy?t[3]:t[0]}</span><ArrowUpRight size={20}/></button><button onClick={()=>void auth.logout()} className="mt-5 text-sm text-slate-400 underline">{t[4]}</button></>}
-   {(!state||error)&&<p role="alert" className="mt-5 text-rose-400">{t[5]}</p>}
-   <a href={'https://noverive.com/auth/start?lang='+lang} className="mt-6 block text-sm text-slate-400 underline">{t[6]}</a>
-  </motion.section>
+ const entering = !!state && !auth.user
+ return <main className={styles.page} translate="no">
+  <section className={styles.card}>
+   <BrandBridge returning={!!state && !!auth.user}/>
+   {state === null ? null : entering ? (
+    <LoginScreen challenge={state} language={lang} translations={loginTranslations[lang]} embeddedIntro={{title:t.title,subtitle:t.intro}}
+     loading={auth.loginLoading} error={auth.loginError} onOtpRequest={auth.requestOtp} onOtpVerify={auth.verifyOtp} onMfaVerify={auth.verifyMfa}/>
+   ) : !state ? (
+    <><h1>{t.expired}</h1><p>{t.expiredHint}</p><a className={styles.secondary} href={'https://noverive.com/auth/start?lang='+lang}>{t.retry}</a></>
+   ) : busy ? (
+    <div role="status"><h1>{t.returning}</h1><p>{t.opening}</p></div>
+   ) : (
+    <><h1>{t.ready}</h1><p>{t.detail}</p><p className={styles.account}>{auth.user?.email}</p>
+     {error&&<p role="alert">{t.error}</p>}
+     <button className={styles.primary} onClick={connect}><span>{t.continue}</span><ArrowRight size={17}/></button>
+     <button className={styles.secondary} onClick={()=>void auth.logout()}>{t.change}</button>
+     {error&&<a className={styles.secondary} href={'https://noverive.com/auth/start?lang='+lang}>{t.retry}</a>}
+    </>
+   )}
+  </section>
  </main>
 }
