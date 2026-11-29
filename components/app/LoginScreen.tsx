@@ -10,6 +10,7 @@ type MfaPrompt = { required: boolean; qrCode?: string; secret?: string }
 
 interface Props {
   language?: 'fr' | 'en' | 'es' | 'de'
+  challenge?: string
   translations?: Record<string,string>
   loading: boolean
   error: string
@@ -26,7 +27,7 @@ interface Props {
 
 type Step = 'email' | 'otp' | 'mfa'
 
-export function LoginScreen({ loading, error, onOtpRequest, onOtpVerify, onMfaVerify, language='fr', translations={} }: Props) {
+export function LoginScreen({ loading, error, onOtpRequest, onOtpVerify, onMfaVerify, language='fr', translations={}, challenge }: Props) {
   const t=(fr:string,en:string)=>translations[en]||(language==='en'?en:fr)
   const authErrors:Record<string,string>={"Impossible d’envoyer le code pour le moment.": "Unable to send the code right now.", "Code incorrect ou expiré.": "Incorrect or expired code.", "Ce compte nécessite une vérification manuelle du support.": "This account requires a manual support review.", "Connexion sécurisée indisponible. Réessayez.": "Secure sign-in unavailable. Please retry.", "Code d’authentification incorrect ou expiré.": "Incorrect or expired authentication code."}
   authErrors['Le serveur met trop de temps à répondre. Vérifiez vos e-mails avant de réessayer.'] = 'The server is taking too long. Check your email before retrying.'
@@ -65,6 +66,22 @@ export function LoginScreen({ loading, error, onOtpRequest, onOtpVerify, onMfaVe
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [captcha])
 
+  // A reload while reading the email must return to code entry in this tab.
+  // The email is a display hint. The OTP and session are never cached here.
+  const pendingKey = 'ava-noverive-pending-otp'
+  useEffect(() => {
+    if (!challenge) return
+    try {
+      const pending = JSON.parse(sessionStorage.getItem(pendingKey) || 'null')
+      if (pending?.challenge === challenge && pending.until > Date.now() && typeof pending.email === 'string') {
+        setEmail(pending.email)
+        setStep('otp')
+      } else sessionStorage.removeItem(pendingKey)
+    } catch {}
+  }, [challenge])
+  function forgetPending() {
+    if (challenge) try { sessionStorage.removeItem(pendingKey) } catch {}
+  }
   const submittingRef = useRef(false)
   const submit = async () => {
     if (loading || submittingRef.current) return
@@ -76,6 +93,9 @@ export function LoginScreen({ loading, error, onOtpRequest, onOtpVerify, onMfaVe
       if (captcha && !turnstileToken) return setLocalError(t("Terminez la vérification anti-robot.","Complete the anti-bot verification."))
       const result = await onOtpRequest(email, turnstileToken || undefined)
       if (result.ok) {
+        if (challenge) try {
+          sessionStorage.setItem(pendingKey, JSON.stringify({challenge,email:email.trim(),until:Date.now()+300_000}))
+        } catch {}
         setCode('')
         setCaptcha(null)
         setTurnstileToken('')
@@ -99,6 +119,7 @@ export function LoginScreen({ loading, error, onOtpRequest, onOtpVerify, onMfaVe
     if (!/^\d{6}$/.test(code)) return setLocalError(t("Le code doit contenir 6 chiffres.","The code must contain 6 digits."))
     if (step === 'otp') {
       const result = await onOtpVerify(email, code)
+      if (result.ok || result.mfa?.required) forgetPending()
       if (result.mfa?.required) {
         setMfa(result.mfa)
         setCode('')
@@ -198,12 +219,12 @@ export function LoginScreen({ loading, error, onOtpRequest, onOtpVerify, onMfaVe
             onClick={() => void submit()} disabled={loading}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 py-3.5 text-sm font-bold text-white shadow-[0_4px_24px_rgba(225,29,72,0.35)] transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <>{step === 'email' ? t("Recevoir le code","Send me a code") : t("Continuer","Continue")} <ArrowRight size={15} /></>}
+            {loading ? <span key="progress" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <><span key="label">{step === 'email' ? t("Recevoir le code","Send me a code") : t("Continuer","Continue")}</span><ArrowRight size={15} /></>}
           </button>
 
           {step !== 'email' && (
             <button
-              onClick={() => { setStep('email'); setCode(''); setMfa(null); setLocalError('') }}
+              onClick={() => { forgetPending(); setStep('email'); setCode(''); setMfa(null); setLocalError('') }}
               className="w-full pt-2 text-xs font-semibold text-slate-500 hover:text-slate-300"
             >
               {t('Utiliser une autre adresse','Use another email address')}
