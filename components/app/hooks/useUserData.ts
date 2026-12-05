@@ -291,6 +291,33 @@ export function useUserData() {
     if (data.session) await bootstrapSession(data.session)
   }, [bootstrapSession])
 
+  const benefitEnd = user?.paid_subscription ? user.custom_plan_expires_at : null
+  useEffect(() => {
+    if (!benefitEnd) return
+    const end = Date.parse(benefitEnd)
+    if (!Number.isFinite(end)) return
+    let cancelled = false
+    let refreshing = false
+    let timer: ReturnType<typeof setTimeout>
+    const check = () => {
+      clearTimeout(timer)
+      if (cancelled || refreshing) return
+      const remaining = end - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(check, Math.min(remaining + 100, 2_000_000_000))
+        return
+      }
+      refreshing = true
+      void refreshUser().catch(() => {}).finally(() => {
+        refreshing = false
+        if (!cancelled) timer = setTimeout(check, 30_000)
+      })
+    }
+    check()
+    window.addEventListener('focus', check)
+    return () => { cancelled = true; clearTimeout(timer); window.removeEventListener('focus', check) }
+  }, [benefitEnd, refreshUser])
+
   const updatePin = useCallback(async (): Promise<{ ok: boolean; error?: string }> => ({
     ok: false,
     error: 'Le PIN permanent a été supprimé. La connexion utilise désormais un code e-mail.',
