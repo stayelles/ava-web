@@ -6,22 +6,12 @@ import {
   FileClock, Loader2, LockKeyhole, LogOut, Plus, RefreshCw,
   MessageSquareText, ShieldCheck, UserPlus, Users, X, XCircle,
 } from 'lucide-react'
-import { OpsSubscriptionBenefits, BenefitPolicyEditor, type BenefitPolicy } from './OpsSubscriptionBenefits'
+import { OpsSubscriptionBenefits, type BenefitPolicy } from './OpsSubscriptionBenefits'
 import { OpsClientWorkspace, type ClientAccess } from './OpsClientWorkspace'
+import { OpsTeamProfiles, rolePermissions, type Operator } from './OpsTeamProfiles'
 import type { UserData } from '@/components/app/types'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@/components/app/constants'
 import { supabaseAuth } from '@/components/app/services/supabaseAuth'
-
-type Operator = {
-  user_id: string
-  display_name: string
-  ops_role: 'owner' | 'admin' | 'operator' | 'auditor'
-  permissions: string[]
-  active: boolean
-  mfa_required: boolean
-  granted_at?: string
-  revoked_at?: string | null
-}
 
 type OpsRequest = {
   id: string
@@ -88,12 +78,6 @@ const requestDefaults: Record<string, { title: string; reason: string }> = {
   other: { title: 'Autre intervention', reason: '' },
 }
 
-const rolePermissions: Record<string, string[]> = {
-  admin: ['requests.read', 'requests.create', 'requests.approve', 'users.read', 'audit.read', 'deployments.request'],
-  operator: ['requests.read', 'requests.create', 'users.read'],
-  auditor: ['requests.read', 'audit.read'],
-}
-
 const formatDate = (value?: string | null) => {
   if (!value) return '—'
   const date = new Date(value)
@@ -138,6 +122,8 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     if (!response.ok || result.ok === false) {
       const code = String(result.error ?? `HTTP ${response.status}`)
       if (code === 'MFA_AAL2_REQUIRED') throw new Error('Une reconnexion avec le code TOTP est obligatoire pour Ava OPS.')
+      if (code === 'PROFILE_STALE') throw new Error('Ce profil a changé. Actualise la page avant de modifier ses accès.')
+      if (code === 'OPERATOR_EXISTS') throw new Error('Ce membre existe déjà. Sélectionne son profil dans Équipe.')
       if (code === 'OPS_ACCESS_DENIED') throw new Error('Ce compte ne possède pas d’accès Ava OPS.')
       if (code === 'SELF_APPROVAL_FORBIDDEN') throw new Error('Une autre personne doit approuver cette action sensible.')
       throw new Error(code)
@@ -166,7 +152,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     }
   }, [call])
 
-  useEffect(() => { void refresh(); const tab = new URLSearchParams(window.location.search).get('tab'); if (tab === 'clients' || tab === 'subscriptions') setTab(tab) }, [refresh])
+  useEffect(() => { void refresh(); const tab = new URLSearchParams(window.location.search).get('tab'); if (tab === 'team' || tab === 'clients' || tab === 'subscriptions') setTab(tab) }, [refresh])
 
   const counts = useMemo(() => ({
     approval: data?.requests.filter(item => item.status === 'needs_approval').length ?? 0,
@@ -277,7 +263,12 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
           {data.operator.permissions.includes('audit.read') || data.operator.ops_role === 'owner' ? <Tab active={tab === 'audit'} onClick={() => setTab('audit')} icon={FileClock} label="Journal d’audit" /> : null}
           {data.operator.ops_role === 'owner' ? <Tab active={tab === 'team'} onClick={() => setTab('team')} icon={Users} label="Équipe" /> : null}
           {tab === 'requests' && data.operator.permissions.includes('requests.create') ? (
-            <button onClick={() => setShowCreate(value => !value)} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-black text-white shadow-[0_8px_30px_rgba(225,29,72,.2)]"><Plus size={15} /> Nouvelle demande</button>
+            <button onClick={() => {
+              if (!data.operator.permissions.includes('users.read') && requestType === 'user_access_diagnosis') {
+                setRequestType('support_question'); setTitle(requestDefaults.support_question.title); setReason(''); setTargetEmail('')
+              }
+              setShowCreate(value => !value)
+            }} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-black text-white shadow-[0_8px_30px_rgba(225,29,72,.2)]"><Plus size={15} /> Nouvelle demande</button>
           ) : null}
         </nav>
 
@@ -290,8 +281,8 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
               <div className="rounded-3xl border border-rose-300/15 bg-white/[0.035] p-5 lg:p-6">
                 <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-black">Nouvelle intervention</h2><p className="mt-1 text-xs text-slate-500">Les actions sensibles attendent l’approbation d’une autre personne.</p></div><button onClick={() => setShowCreate(false)} className="text-slate-500 hover:text-white"><X size={18} /></button></div>
                 <div className="mt-5 grid gap-3 lg:grid-cols-2">
-                  <Field label="Type"><select value={requestType} onChange={event => { const next = event.target.value; setRequestType(next); setTitle(requestDefaults[next]?.title ?? ''); setReason(requestDefaults[next]?.reason ?? '') }} className="ops-input">{requestTypes.map(item => <option key={item[0]} value={item[0]}>{item[1]}</option>)}</select></Field>
-                  <Field label={requestType === 'support_question' ? 'Utilisateur ciblé (facultatif)' : 'Utilisateur ciblé'}><input value={targetEmail} onChange={event => setTargetEmail(event.target.value)} type="email" placeholder="utilisateur@email.com" className="ops-input" /></Field>
+                  <Field label="Type"><select value={requestType} onChange={event => { const next = event.target.value; setRequestType(next); setTitle(requestDefaults[next]?.title ?? ''); setReason(requestDefaults[next]?.reason ?? '') }} className="ops-input">{requestTypes.filter(([kind]) => (kind !== 'user_access_diagnosis' || data.operator.permissions.includes('users.read')) && (kind !== 'deployment' || data.operator.permissions.includes('deployments.request'))).map(item => <option key={item[0]} value={item[0]}>{item[1]}</option>)}</select></Field>
+                  {data.operator.permissions.includes('users.read') && <Field label={requestType === 'support_question' ? 'Utilisateur ciblé (facultatif)' : 'Utilisateur ciblé'}><input value={targetEmail} onChange={event => setTargetEmail(event.target.value)} type="email" placeholder="utilisateur@email.com" className="ops-input" /></Field>}
                   <Field label="Titre"><input value={title} onChange={event => setTitle(event.target.value)} maxLength={160} className="ops-input" /></Field>
                   <div className="lg:col-span-2"><Field label={requestType === 'support_question' ? 'Question ou problème détaillé' : 'Motif précis'}><textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={2000} rows={4} placeholder={requestType === 'support_question' ? 'Écrivez ici la question complète du service client…' : 'Décrivez précisément la demande…'} className="ops-input min-h-28 resize-y" /></Field></div>
                 </div>
@@ -325,13 +316,9 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
         )}
 
         {tab === 'team' && data.operator.ops_role === 'owner' && (
-          <section className="mt-5 grid gap-5 xl:grid-cols-[1fr_1.7fr]">
-            <div className="rounded-2xl border border-white/[0.075] bg-white/[0.025] p-5"><div className="flex items-center gap-3"><UserPlus className="text-rose-300" size={20} /><div><h2 className="font-black">Ajouter une personne</h2><p className="text-xs text-slate-500">Compte individuel et TOTP obligatoires.</p></div></div><div className="mt-5 space-y-3"><Field label="E-mail du compte Ava"><input className="ops-input" type="email" value={operatorEmail} onChange={event => setOperatorEmail(event.target.value)} /></Field><Field label="Nom affiché"><input className="ops-input" value={operatorName} onChange={event => setOperatorName(event.target.value)} /></Field><Field label="Rôle"><select className="ops-input" value={operatorRole} onChange={event => setOperatorRole(event.target.value as typeof operatorRole)}><option value="operator">Opérateur</option><option value="auditor">Auditeur</option><option value="admin">Administrateur</option></select></Field><button onClick={() => void addOperator()} disabled={busy === 'add-operator' || !operatorEmail.includes('@')} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-xs font-black disabled:opacity-40">{busy === 'add-operator' ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Accorder l’accès</button></div></div>
-            <div className="space-y-3">{data.operators.map(item => <div key={item.user_id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.075] bg-white/[0.025] p-4"><div><div className="font-black text-white">{item.display_name}</div><div className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">{item.ops_role} · {item.active ? 'actif' : 'révoqué'} · MFA obligatoire</div><div className="mt-2 text-[10px] text-slate-600">{item.permissions.join(' · ')}</div></div>{item.ops_role !== 'owner' ? <button onClick={() => void mutate(`operator-${item.user_id}`, { action: 'set_operator_active', target_user_id: item.user_id, active: !item.active })} className={`rounded-xl px-3 py-2 text-xs font-black ring-1 ${item.active ? 'bg-rose-400/10 text-rose-200 ring-rose-300/15' : 'bg-emerald-400/10 text-emerald-200 ring-emerald-300/15'}`}>{item.active ? 'Révoquer' : 'Réactiver'}</button> : <span className="rounded-lg bg-amber-400/10 px-3 py-2 text-[10px] font-black uppercase text-amber-200">Propriétaire</span>}</div>)}</div>
-            <div className="space-y-3 lg:col-span-2">{data.operators.filter(o=>o.active && ['operator','admin'].includes(o.ops_role)).map(person=>{
-              const policy=data.benefit_policies.find(p=>p.user_id===person.user_id)
-              return <BenefitPolicyEditor key={person.user_id + '-' + (policy?.revision ?? 0)} person={person} policy={policy} call={call} onSaved={()=>refresh(false)} />
-            })}</div>
+          <section className="mt-5 space-y-5">
+            <OpsTeamProfiles members={data.operators} policies={data.benefit_policies} ownerId={data.operator.user_id} call={call} refresh={()=>refresh(false)} />
+            <details><summary className="cursor-pointer py-3 text-sm font-bold text-rose-200">Ajouter une personne à l’équipe</summary><div className="rounded-2xl border border-white/[0.075] bg-white/[0.025] p-5"><div className="flex items-center gap-3"><UserPlus className="text-rose-300" size={20} /><div><h2 className="font-black">Ajouter une personne</h2><p className="text-xs text-slate-500">Compte individuel et TOTP obligatoires.</p></div></div><div className="mt-5 space-y-3"><Field label="E-mail du compte Ava"><input className="ops-input" type="email" value={operatorEmail} onChange={event => setOperatorEmail(event.target.value)} /></Field><Field label="Nom affiché"><input className="ops-input" value={operatorName} onChange={event => setOperatorName(event.target.value)} /></Field><Field label="Rôle"><select className="ops-input" value={operatorRole} onChange={event => setOperatorRole(event.target.value as typeof operatorRole)}><option value="operator">Opérateur</option><option value="auditor">Auditeur</option><option value="admin">Administrateur</option></select></Field><button onClick={() => void addOperator()} disabled={busy === 'add-operator' || !operatorEmail.includes('@')} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-xs font-black disabled:opacity-40">{busy === 'add-operator' ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Accorder l’accès</button></div></div></details>
           </section>
         )}
       </div>

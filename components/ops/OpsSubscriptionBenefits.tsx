@@ -110,23 +110,36 @@ export function OpsSubscriptionBenefits({ call, owner, policy }: {call: Call; ow
 }
 
 export function BenefitPolicyEditor({ person, policy, call, onSaved }: {person:{user_id:string;display_name:string}; policy?:BenefitPolicy; call:Call; onSaved:()=>Promise<void>}) {
-  const [values,setValues] = useState({extension_days:policy?.extension_days ?? 0,extension_count:policy?.extension_count ?? 0,
-    upgrade_days:policy?.upgrade_days ?? 0,upgrade_count:policy?.upgrade_count ?? 0})
-  const [busy,setBusy] = useState(false)
-  const [message,setMessage] = useState('')
-  const fields = {extension_days:'Jours maximum par prolongation', extension_count:'Prolongations par compte avant réautorisation',
-    upgrade_days:'Jours maximum par surclassement',upgrade_count:'Surclassements par compte et par mois'}
-  const valid = Boolean(values.extension_days) === Boolean(values.extension_count) && Boolean(values.upgrade_days) === Boolean(values.upgrade_count)
-  return <form className={card} onSubmit={async e=>{
-    e.preventDefault(); setBusy(true);setMessage('')
-    try {await call({action:'benefit_policy',employee_id:person.user_id,revision:policy?.revision ?? 0,...values}); setMessage('Droits enregistrés.'); await onSaved()}
-    catch(e){setMessage(explain(e))} finally{setBusy(false)}
+  const [extend, setExtend] = useState(Boolean(policy?.extension_days))
+  const [upgrade, setUpgrade] = useState(Boolean(policy?.upgrade_days))
+  const [values, setValues] = useState({
+    extension_days: String(policy?.extension_days || 5), extension_count: String(policy?.extension_count || 2),
+    upgrade_days: String(policy?.upgrade_days || 10), upgrade_count: String(policy?.upgrade_count || 2),
+  })
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  function limit(key: keyof typeof values, label: string) {
+    return <label className="text-sm">{label}<input className={field} type="number" required min="1" step="1"
+      value={values[key]} onChange={event => setValues({...values, [key]:event.target.value})} /></label>
+  }
+  return <form className={card} onSubmit={async event => {
+    event.preventDefault()
+    setBusy(true); setMessage('')
+    try {
+      await call({action:'benefit_policy', employee_id:person.user_id, revision:policy?.revision ?? 0,
+        extension_days:extend ? Number(values.extension_days) : 0, extension_count:extend ? Number(values.extension_count) : 0,
+        upgrade_days:upgrade ? Number(values.upgrade_days) : 0, upgrade_count:upgrade ? Number(values.upgrade_count) : 0})
+      await onSaved(); setMessage('Droits d’abonnement enregistrés.')
+    } catch (error) { setMessage(explain(error)) } finally { setBusy(false) }
   }}>
-    <h3 className="font-bold">Droits d’abonnement · {person.display_name}</h3>
-    <p className="text-xs text-slate-400">Mettez les deux limites d’une action à zéro pour retirer ce droit. Les surclassements délégués vont jusqu’à Max.</p>
-    <div className="grid gap-3 sm:grid-cols-2">{(Object.keys(fields) as (keyof typeof fields)[]).map(k=><label key={k} className="text-sm">{fields[k]}<input className={field}
-      type="number" required min="0" step="1" value={values[k]} onChange={e=>setValues({...values,[k]: Number(e.target.value)})} /></label>)}</div>
-    <button className={button} disabled={busy || !valid}>Enregistrer les droits</button>
+    <h3 className="font-bold">Droits d’abonnement</h3>
+    <fieldset disabled={busy} className="space-y-4">
+      <label className="flex items-center gap-2"><input type="checkbox" checked={extend} onChange={e=>setExtend(e.target.checked)} />Prolonger un abonnement</label>
+      {extend && <div className="grid gap-3 sm:grid-cols-2">{limit('extension_days','Jours maximum par prolongation')}{limit('extension_count','Prolongations par compte avant réautorisation')}</div>}
+      <label className="flex items-center gap-2"><input type="checkbox" checked={upgrade} onChange={e=>setUpgrade(e.target.checked)} />Accorder un surclassement temporaire jusqu’à Max</label>
+      {upgrade && <div className="grid gap-3 sm:grid-cols-2">{limit('upgrade_days','Jours maximum par surclassement')}{limit('upgrade_count','Surclassements par compte et par mois')}</div>}
+      <button className={button}>Enregistrer les droits d’abonnement</button>
+    </fieldset>
     {message && <p role="status" className="text-sm">{message}</p>}
   </form>
 }
