@@ -2,6 +2,7 @@ export interface UserData {
   id: string
   email: string
   is_admin?: boolean | null
+  ops_staff_candidate?: boolean
   web_session_token?: string | null
   ava_session_token?: string | null
   credits: number

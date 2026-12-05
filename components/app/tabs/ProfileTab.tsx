@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { User, Lock, Check, AlertCircle, Mail, Hash, Star } from 'lucide-react'
+import { supabaseAuth } from '../services/supabaseAuth'
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../constants'
 import type { UserData } from '../types'
 import { isPro, totalCredits } from '../types'
 
@@ -18,6 +20,24 @@ export function ProfileTab({ user, onUpdatePin }: Props) {
   const [pinStatus, setPinStatus] = useState<{ ok: boolean; msg: string } | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const [opsAccount, setOpsAccount] = useState<string | null>(null)
+  useEffect(() => {
+    let current=true
+    const controller=new AbortController()
+    if (user.is_admin || user.ops_staff_candidate) {
+      void (async () => {
+        const session=await supabaseAuth.auth.getSession()
+        const token=session.data.session?.access_token
+        if (!token || !current) return
+        const res=await fetch(SUPABASE_URL+'/functions/v1/ava-ops',{method:'POST',signal:controller.signal,
+          headers:{apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify({action:'profile_link',web_session_token:user.web_session_token})})
+        const result=await res.json()
+        if(current) setOpsAccount(res.ok && result.ok===true ? user.id : null)
+      })().catch(()=>{if(current)setOpsAccount(null)})
+    }
+    return ()=>{current=false;controller.abort()}
+  },[user.id,user.is_admin,user.ops_staff_candidate,user.web_session_token])
   const pro = isPro(user)
   const credits = totalCredits(user)
 
@@ -71,6 +91,8 @@ export function ProfileTab({ user, onUpdatePin }: Props) {
           )}
         </div>
       </motion.div>
+
+      {opsAccount===user.id && (user.is_admin || user.ops_staff_candidate) && <a href="/ops/?tab=profile" className="block rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-center font-bold text-rose-200">Mon profil OPS</a>}
 
       {/* Info cards */}
       <motion.div

@@ -49,6 +49,7 @@ export function bootstrapToUser(bootstrap: Bootstrap, avaSessionToken: string): 
   return {
     id: bootstrap.user_id,
     email: String(bootstrap.contact?.email ?? ''),
+    ops_staff_candidate: roles.some(role=>['owner','admin','support'].includes(role)),
     is_admin: roles.includes('owner') || roles.includes('admin'),
     first_name: asString(bootstrap.profile?.first_name),
     last_name: asString(bootstrap.profile?.last_name),

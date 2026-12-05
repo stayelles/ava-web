@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity, AlertTriangle, Check, CheckCircle2, ClipboardList, Clock3,
   FileClock, Loader2, LockKeyhole, LogOut, Plus, RefreshCw,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { OpsSubscriptionBenefits, type BenefitPolicy } from './OpsSubscriptionBenefits'
 import { OpsClientWorkspace, type ClientAccess } from './OpsClientWorkspace'
+import { StaffProfile, roleNames } from './OpsSupervision'
 import { OpsTeamProfiles, rolePermissions, type Operator } from './OpsTeamProfiles'
 import type { UserData } from '@/components/app/types'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '@/components/app/constants'
@@ -95,7 +96,11 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<'requests' | 'audit' | 'team' | 'clients' | 'subscriptions'>('requests')
+  const initialProfile = useRef(true)
+  const addTeamForm=useRef<HTMLDetailsElement>(null)
+  const [focusMember,setFocusMember]=useState('')
+  const [profileVisit,setProfileVisit] = useState(0)
+  const [tab, setTab] = useState<'requests' | 'audit' | 'team' | 'profile' | 'clients' | 'subscriptions'>('requests')
   const [requestType, setRequestType] = useState('user_access_diagnosis')
   const [targetEmail, setTargetEmail] = useState('')
   const [title, setTitle] = useState('Diagnostic d’accès utilisateur')
@@ -103,7 +108,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
   const [showCreate, setShowCreate] = useState(false)
   const [operatorEmail, setOperatorEmail] = useState('')
   const [operatorName, setOperatorName] = useState('')
-  const [operatorRole, setOperatorRole] = useState<'admin' | 'operator' | 'auditor'>('operator')
+  const [operatorRole, setOperatorRole] = useState<'admin' | 'operator' | 'auditor' | 'supervisor'>('operator')
 
   const call = useCallback(async (payload: Record<string, unknown>) => {
     const { data: sessionData } = await supabaseAuth.auth.getSession()
@@ -122,6 +127,9 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     if (!response.ok || result.ok === false) {
       const code = String(result.error ?? `HTTP ${response.status}`)
       if (code === 'MFA_AAL2_REQUIRED') throw new Error('Une reconnexion avec le code TOTP est obligatoire pour Ava OPS.')
+      if (code === 'TEAM_ACCESS_DENIED') throw new Error('Cet échange ou ce journal est réservé à votre équipe actuelle.')
+      if (code === 'SUPERVISOR_INVALID' || code === 'EMPLOYEE_INVALID') throw new Error('Ce rattachement n’est plus disponible. Actualisez les profils.')
+      if (code === 'MESSAGE_INVALID') throw new Error('Le message doit contenir entre 1 et 3 000 caractères.')
       if (code === 'PROFILE_STALE') throw new Error('Ce profil a changé. Actualise la page avant de modifier ses accès.')
       if (code === 'OPERATOR_EXISTS') throw new Error('Ce membre existe déjà. Sélectionne son profil dans Équipe.')
       if (code === 'OPS_ACCESS_DENIED') throw new Error('Ce compte ne possède pas d’accès Ava OPS.')
@@ -136,6 +144,10 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     setError('')
     try {
       const result = await call({ action: 'bootstrap' })
+      if(initialProfile.current){
+        initialProfile.current=false
+        if((result.operator as Operator).ops_role==='supervisor' && !new URLSearchParams(window.location.search).has('tab')) setTab('profile')
+      }
       setData({
         operator: result.operator as Operator,
         requests: (result.requests as OpsRequest[]) ?? [],
@@ -152,7 +164,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     }
   }, [call])
 
-  useEffect(() => { void refresh(); const tab = new URLSearchParams(window.location.search).get('tab'); if (tab === 'team' || tab === 'clients' || tab === 'subscriptions') setTab(tab) }, [refresh])
+  useEffect(() => { void refresh(); const tab = new URLSearchParams(window.location.search).get('tab'); if (tab === 'profile' || tab === 'team' || tab === 'clients' || tab === 'subscriptions') setTab(tab) }, [refresh])
 
   const counts = useMemo(() => ({
     approval: data?.requests.filter(item => item.status === 'needs_approval').length ?? 0,
@@ -176,9 +188,9 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     setBusy(key)
     setError('')
     try {
-      await call(payload)
+      const result=await call(payload)
       await refresh()
-      return true
+      return result
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Action indisponible.')
       return false
@@ -204,6 +216,9 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
       ops_role: operatorRole, permissions: rolePermissions[operatorRole],
     })
     if (ok) {
+      setFocusMember(String(ok.operator_id ?? ''))
+      setProfileVisit(n=>n+1)
+      if(addTeamForm.current) addTeamForm.current.open=false
       setOperatorEmail('')
       setOperatorName('')
     }
@@ -236,10 +251,10 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
             <div><h1 className="text-xl font-black tracking-tight">Ava OPS</h1><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-500">Operations & audit</p></div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="hidden rounded-xl border border-white/[0.08] bg-white/[0.035] px-3 py-2 text-right sm:block">
+            <button aria-label="Ouvrir mon profil OPS" onClick={()=>{setFocusMember('');setProfileVisit(n=>n+1);setTab('profile')}} className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-right hover:border-rose-400/60">
               <div className="text-xs font-black text-white">{data.operator.display_name}</div>
-              <div className="text-[10px] uppercase tracking-wider text-emerald-300">{data.operator.ops_role} · MFA</div>
-            </div>
+              <div className="text-[10px] uppercase tracking-wider text-emerald-300">{roleNames[data.operator.ops_role]} · Mon profil</div>
+            </button>
             <button onClick={() => void refresh()} aria-label="Actualiser" className="rounded-xl border border-white/[0.08] p-3 text-slate-400 hover:text-white"><RefreshCw size={17} className={loading ? 'animate-spin' : ''} /></button>
             <button onClick={() => void onLogout()} aria-label="Se déconnecter" className="rounded-xl border border-white/[0.08] p-3 text-slate-400 hover:text-rose-300"><LogOut size={17} /></button>
           </div>
@@ -261,7 +276,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
           {(data.operator.ops_role === 'owner' || data.benefit_policies.some(p => p.user_id === data.operator.user_id && (p.extension_days || p.upgrade_days))) && <Tab active={tab === 'subscriptions'} onClick={() => setTab('subscriptions')} icon={Clock3} label="Abonnements" />}
           <Tab active={tab === 'requests'} onClick={() => setTab('requests')} icon={ClipboardList} label="Demandes" />
           {data.operator.permissions.includes('audit.read') || data.operator.ops_role === 'owner' ? <Tab active={tab === 'audit'} onClick={() => setTab('audit')} icon={FileClock} label="Journal d’audit" /> : null}
-          {data.operator.ops_role === 'owner' ? <Tab active={tab === 'team'} onClick={() => setTab('team')} icon={Users} label="Équipe" /> : null}
+          {data.operator.ops_role === 'owner' ? <Tab active={tab === 'team' || tab === 'profile'} onClick={() => setTab('team')} icon={Users} label="Équipe" /> : null}
           {tab === 'requests' && data.operator.permissions.includes('requests.create') ? (
             <button onClick={() => {
               if (!data.operator.permissions.includes('users.read') && requestType === 'user_access_diagnosis') {
@@ -315,10 +330,11 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
           </section>
         )}
 
-        {tab === 'team' && data.operator.ops_role === 'owner' && (
+        {tab === 'profile' && data.operator.ops_role !== 'owner' && <StaffProfile person={data.operator} cloud={data.client_access} policy={data.benefit_policies.find(p=>p.user_id===data.operator.user_id)} call={call}/>}
+        {(tab === 'team' || tab === 'profile') && data.operator.ops_role === 'owner' && (
           <section className="mt-5 space-y-5">
-            <OpsTeamProfiles members={data.operators} policies={data.benefit_policies} ownerId={data.operator.user_id} call={call} refresh={()=>refresh(false)} />
-            <details><summary className="cursor-pointer py-3 text-sm font-bold text-rose-200">Ajouter une personne à l’équipe</summary><div className="rounded-2xl border border-white/[0.075] bg-white/[0.025] p-5"><div className="flex items-center gap-3"><UserPlus className="text-rose-300" size={20} /><div><h2 className="font-black">Ajouter une personne</h2><p className="text-xs text-slate-500">Compte individuel et TOTP obligatoires.</p></div></div><div className="mt-5 space-y-3"><Field label="E-mail du compte Ava"><input className="ops-input" type="email" value={operatorEmail} onChange={event => setOperatorEmail(event.target.value)} /></Field><Field label="Nom affiché"><input className="ops-input" value={operatorName} onChange={event => setOperatorName(event.target.value)} /></Field><Field label="Rôle"><select className="ops-input" value={operatorRole} onChange={event => setOperatorRole(event.target.value as typeof operatorRole)}><option value="operator">Opérateur</option><option value="auditor">Auditeur</option><option value="admin">Administrateur</option></select></Field><button onClick={() => void addOperator()} disabled={busy === 'add-operator' || !operatorEmail.includes('@')} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-xs font-black disabled:opacity-40">{busy === 'add-operator' ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Accorder l’accès</button></div></div></details>
+            <details ref={addTeamForm}><summary className="cursor-pointer py-3 text-sm font-bold text-rose-200">Ajouter une personne à l’équipe</summary><div className="rounded-2xl border border-white/[0.075] bg-white/[0.025] p-5"><div className="flex items-center gap-3"><UserPlus className="text-rose-300" size={20} /><div><h2 className="font-black">Ajouter une personne</h2><p className="text-xs text-slate-500">Compte individuel et TOTP obligatoires.</p></div></div><div className="mt-5 space-y-3"><Field label="E-mail du compte Ava"><input className="ops-input" type="email" value={operatorEmail} onChange={event => setOperatorEmail(event.target.value)} /></Field><Field label="Nom affiché"><input className="ops-input" value={operatorName} onChange={event => setOperatorName(event.target.value)} /></Field><Field label="Rôle"><select className="ops-input" value={operatorRole} onChange={event => setOperatorRole(event.target.value as typeof operatorRole)}><option value="operator">Opérateur</option><option value="auditor">Auditeur</option><option value="supervisor">Contrôleur</option><option value="admin">Administrateur</option></select></Field><button onClick={() => void addOperator()} disabled={busy === 'add-operator' || !operatorEmail.includes('@')} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-xs font-black disabled:opacity-40">{busy === 'add-operator' ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />} Accorder l’accès</button></div></div></details>
+            <OpsTeamProfiles key={profileVisit} initialMember={focusMember} members={data.operators} policies={data.benefit_policies} ownerId={data.operator.user_id} call={call} refresh={()=>refresh(false)} />
           </section>
         )}
       </div>

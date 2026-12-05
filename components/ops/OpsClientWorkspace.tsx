@@ -16,7 +16,7 @@ type Snapshot = {
   cloud_entitlement?: { status: string; expires_at: string } | null;
   commands?: { id: string; type: string; status: string; created_at: string }[];
 }
-const capabilities = [
+export const capabilities = [
   ['profile.read', 'Profil du client', 'Consulter son identité et sa date d’inscription.'],
   ['subscription.read', 'Abonnement', 'Consulter le plan et les échéances, sans les modifier.'],
   ['desktop.read', 'Historique Ava Desktop', 'Consulter les sessions moteur et les presets utilisés.'],
