@@ -22,6 +22,7 @@ type Bootstrap = {
   profile?: { first_name?: string; last_name?: string; preferred_language?: string }
   contact?: { email?: string; phone_number?: string }
   roles?: string[]
+  paid_subscription?: Record<string, unknown> | null
   subscription?: Record<string, unknown>
   wallet?: Record<string, unknown>
   quotas?: Record<string, unknown>
@@ -53,6 +54,12 @@ export function bootstrapToUser(bootstrap: Bootstrap, avaSessionToken: string): 
     last_name: asString(bootstrap.profile?.last_name),
     credits: Number(wallet.credits ?? 0),
     free_daily_credits: Number(wallet.free_daily_credits ?? 0),
+    ...(bootstrap.paid_subscription ? { paid_subscription: {
+      subscription_tier: asString(bootstrap.paid_subscription.tier),
+      subscription_plan: asString(bootstrap.paid_subscription.plan),
+      subscription_expires_at: asString(bootstrap.paid_subscription.expires_at),
+      custom_plan_expires_at: asString(bootstrap.paid_subscription.custom_plan_expires_at),
+    }} : {}),
     subscription_tier: asString(subscription.tier),
     subscription_source: asString(subscription.source),
     subscription_plan: asString(subscription.plan),

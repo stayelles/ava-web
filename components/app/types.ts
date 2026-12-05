@@ -40,6 +40,7 @@ export interface UserData {
   billing_country_code?: string | null
   billing_country_name?: string | null
   billing_country_confirmed_at?: string | null
+  paid_subscription?: Pick<UserData, 'subscription_tier' | 'subscription_plan' | 'subscription_expires_at' | 'custom_plan_expires_at'>
   subscription_plan?: string | null    // 'pro_starter' | 'custom_simple' | 'custom_pro' | 'custom_ultra' | 'custom_max' | legacy 'pro_plus' | 'custom'
   subscription_tier?: string | null   // RevenueCat: 'free' | 'starter' | 'pro' | 'ultra'
   ava_trading_trial_used?: boolean | null

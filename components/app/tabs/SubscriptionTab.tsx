@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Crown, Zap, Globe, Monitor, ImageIcon, Brain, Bell,
@@ -591,7 +591,9 @@ function VoiceQuotaBar({ user, pro }: { user: UserData; pro: boolean }) {
   )
 }
 
-export function SubscriptionTab({ user, onRefresh, language='fr' }: Props) {
+export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: Props) {
+  const user = useMemo(() => accessUser.paid_subscription ? { ...accessUser, ...accessUser.paid_subscription } : accessUser, [accessUser])
+
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [targetPlan, setTargetPlan] = useState<typeof ALL_PLANS[number] | null>(null)
   const [billingLoading, setBillingLoading] = useState(false)
@@ -1192,6 +1194,10 @@ export function SubscriptionTab({ user, onRefresh, language='fr' }: Props) {
   return (
     <div className={style.page}>
       <div className={style.container}>
+        {accessUser.paid_subscription && accessUser.custom_plan_expires_at && <p className="mb-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-200">
+          {language==='en'?'Temporary access':'Avantage temporaire'} · {ALL_PLANS.find(p=>p.key===accessUser.subscription_plan)?.label ?? accessUser.subscription_plan}
+          {' · '}{new Date(accessUser.custom_plan_expires_at).toLocaleString(language==='en'?'en-US':'fr-FR')}
+        </p>}
         <header className={style.header}><div className={style.eyebrow}><span>AVA</span> / {language==='en'?'PLANS & BILLING':'FORMULES & ABONNEMENT'}</div><span className={style.secure}><ShieldCheck size={13}/>{language==='en'?'Secure payment':'Paiement sécurisé'}</span></header>
         <section className={style.hero}>
           <span className={style.heroLabel}><Zap size={13}/>{language==='en'?'More ways to enjoy Ava':'Plus de façons de profiter d’Ava'}</span>
