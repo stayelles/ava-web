@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../constants'
+import { prepareWebMfa } from '../services/prepareWebMfa'
 import { supabaseAuth } from '../services/supabaseAuth'
 import { AuthResponseError, AuthRequestTimeout, fetchAuthResponse, isRejectedAuthSession } from '../services/authRequest'
 import type { AvaPermissions, UserData } from '../types'
@@ -213,6 +214,7 @@ export function useUserData() {
     email: string,
     code: string,
   ): Promise<{ ok: boolean; error?: string; mfa?: MfaPrompt }> => {
+    pendingMfaFactorId.current = ''
     setLoginLoading(true)
     setLoginError('')
     try {
@@ -227,21 +229,9 @@ export function useUserData() {
       }
       if (linked.data.error !== 'MFA_REQUIRED') throw new Error(String(linked.data.error ?? 'ACCOUNT_LINK_FAILED'))
 
-      const { data: factors } = await supabaseAuth.auth.mfa.listFactors()
-      const existing = factors?.totp?.find(factor => factor.status === 'verified')
-      if (existing) {
-        pendingMfaFactorId.current = existing.id
-        return { ok: false, mfa: { required: true } }
-      }
-      const { data: enrolled, error: enrollError } = await supabaseAuth.auth.mfa.enroll({
-        factorType: 'totp', friendlyName: 'Ava Owner',
-      })
-      if (enrollError || !enrolled) throw new Error('MFA_ENROLL_FAILED')
-      pendingMfaFactorId.current = enrolled.id
-      return {
-        ok: false,
-        mfa: { required: true, qrCode: enrolled.totp.qr_code, secret: enrolled.totp.secret },
-      }
+      const { id, prompt } = await prepareWebMfa(supabaseAuth.auth.mfa)
+      pendingMfaFactorId.current = id
+      return { ok: false, mfa: prompt }
     } catch (error) {
       const codeValue = error instanceof Error ? error.message : ''
       const message = codeValue === 'OTP_INVALID'
