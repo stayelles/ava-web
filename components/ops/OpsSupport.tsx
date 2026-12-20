@@ -13,6 +13,8 @@ type Props = {
 }
 
 const notices: Record<string, string> = {
+  MFA_AAL2_REQUIRED: 'Reconnectez-vous à OpS avec la double authentification.',
+  PERMISSION_DENIED: 'Votre accès à l’assistant a changé. Actualisez OpS.',
   SUPPORT_RATE_LIMIT: 'Trop de messages rapprochés. Réessayez dans une minute.',
   SUPPORT_INPUT: 'Retirez les codes, mots de passe et numéros de compte du message et vérifiez la capture.',
   CLIENT_PERMISSION_DENIED: 'Accès à cette fiche retiré. Sélectionnez un client autorisé.',
@@ -72,7 +74,7 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
       setText(''); setImage(''); setMasked(false)
     } catch (e) {
       const code=e instanceof Error?e.message:''
-      if (['CLIENT_PERMISSION_DENIED','OPS_ACCESS_DENIED','PERMISSION_DENIED'].includes(code)) {
+      if (['CLIENT_PERMISSION_DENIED','OPS_ACCESS_DENIED','PERMISSION_DENIED','MFA_AAL2_REQUIRED'].includes(code)) {
         setTurns([]);setImage('');setText('');setMasked(false)
       }
       setError(notices[code] || 'La réponse n’a pas pu être chargée. Vérifiez votre session OpS et réessayez.')

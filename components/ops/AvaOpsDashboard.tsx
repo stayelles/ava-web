@@ -127,6 +127,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     const result = await response.json().catch(() => ({})) as Record<string, unknown>
     if (!response.ok || result.ok === false) {
       const code = String(result.error ?? `HTTP ${response.status}`)
+      if (payload.action === 'support_chat') throw new Error(code)
       if (code === 'MFA_AAL2_REQUIRED') throw new Error('Une reconnexion avec le code TOTP est obligatoire pour Ava OPS.')
       if (code === 'TEAM_ACCESS_DENIED') throw new Error('Cet échange ou ce journal est réservé à votre équipe actuelle.')
       if (code === 'SUPERVISOR_INVALID' || code === 'EMPLOYEE_INVALID') throw new Error('Ce rattachement n’est plus disponible. Actualisez les profils.')
