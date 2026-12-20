@@ -6,7 +6,7 @@ export function cloudAvailability(machineState: string | null | undefined, entit
   const expiryKnown = Number.isFinite(expiresAtMs)
   const expired = expiryKnown && expiresAtMs <= nowMs
   const active = entitlement?.status === 'active' && expiryKnown && !expired
-  const machineReady = machineState === 'ready' || machineState === 'running'
+  const machineReady = machineState === 'ready' || machineState === 'running' || machineState === 'online'
   const status = expired ? 'expired' : entitlement?.status === 'active' && !expiryKnown ? 'unverified' : entitlement?.status || 'inactive'
   const blockedBy = expired ? 'expired' : entitlement?.status !== 'active' ? 'inactive' : !expiryKnown ? 'unknown_expiry' : !machineReady ? 'machine' : null
   return { ready: active && machineReady, status, blockedBy, expiresAtMs }

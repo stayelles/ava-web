@@ -6,6 +6,7 @@ import {
   FileClock, Loader2, LockKeyhole, LogOut, Plus, RefreshCw,
   MessageSquareText, ShieldCheck, UserPlus, Users, X, XCircle,
 } from 'lucide-react'
+import { OpsSupport } from './OpsSupport'
 import { OpsSubscriptionBenefits, type BenefitPolicy } from './OpsSubscriptionBenefits'
 import { OpsClientWorkspace, type ClientAccess } from './OpsClientWorkspace'
 import { StaffProfile, roleNames } from './OpsSupervision'
@@ -100,7 +101,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
   const addTeamForm=useRef<HTMLDetailsElement>(null)
   const [focusMember,setFocusMember]=useState('')
   const [profileVisit,setProfileVisit] = useState(0)
-  const [tab, setTab] = useState<'requests' | 'audit' | 'team' | 'profile' | 'clients' | 'subscriptions'>('requests')
+  const [tab, setTab] = useState<'assistant' | 'requests' | 'audit' | 'team' | 'profile' | 'clients' | 'subscriptions'>('requests')
   const [requestType, setRequestType] = useState('user_access_diagnosis')
   const [targetEmail, setTargetEmail] = useState('')
   const [title, setTitle] = useState('Diagnostic d’accès utilisateur')
@@ -164,7 +165,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
     }
   }, [call])
 
-  useEffect(() => { void refresh(); const tab = new URLSearchParams(window.location.search).get('tab'); if (tab === 'profile' || tab === 'team' || tab === 'clients' || tab === 'subscriptions') setTab(tab) }, [refresh])
+  useEffect(() => { void refresh(); const tab = new URLSearchParams(window.location.search).get('tab'); if (tab === 'assistant' || tab === 'profile' || tab === 'team' || tab === 'clients' || tab === 'subscriptions') setTab(tab) }, [refresh])
 
   const counts = useMemo(() => ({
     approval: data?.requests.filter(item => item.status === 'needs_approval').length ?? 0,
@@ -274,6 +275,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
         <nav className="mt-6 flex flex-wrap items-center gap-2 border-b border-white/[0.07] pb-3">
           {(data.client_access?.permissions.length > 0 || data.client_access_manager) && <Tab active={tab === 'clients'} onClick={() => setTab('clients')} icon={Users} label="Clients & Cloud" />}
           {(data.operator.ops_role === 'owner' || data.benefit_policies.some(p => p.user_id === data.operator.user_id && (p.extension_days || p.upgrade_days))) && <Tab active={tab === 'subscriptions'} onClick={() => setTab('subscriptions')} icon={Clock3} label="Abonnements" />}
+          {(data.operator.ops_role==='owner' || data.operator.permissions.includes('requests.create')) && <Tab active={tab === 'assistant'} onClick={()=>setTab('assistant')} icon={MessageSquareText} label="Assistant OpS" />}
           <Tab active={tab === 'requests'} onClick={() => setTab('requests')} icon={ClipboardList} label="Demandes" />
           {data.operator.permissions.includes('audit.read') || data.operator.ops_role === 'owner' ? <Tab active={tab === 'audit'} onClick={() => setTab('audit')} icon={FileClock} label="Journal d’audit" /> : null}
           {data.operator.ops_role === 'owner' ? <Tab active={tab === 'team' || tab === 'profile'} onClick={() => setTab('team')} icon={Users} label="Équipe" /> : null}
@@ -288,7 +290,8 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
         </nav>
 
         {tab === 'subscriptions' && (data.operator.ops_role === 'owner' || data.benefit_policies.some(p => p.user_id === data.operator.user_id && (p.extension_days || p.upgrade_days))) && <OpsSubscriptionBenefits call={call} owner={data.operator.ops_role === 'owner'} policy={data.benefit_policies.find(p=>p.user_id === data.operator.user_id)} />}
-        {tab === 'clients' && data.client_access && <OpsClientWorkspace call={call} manager={data.client_access_manager} access={data.client_access} userId={data.operator.user_id} />}
+        {tab === 'assistant' && (data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')) && <div className="mx-auto mt-5 max-w-3xl"><OpsSupport key={data.operator.user_id} call={call} onClients={data.client_access?.permissions.length ? ()=>setTab('clients') : undefined}/></div>}
+        {tab === 'clients' && data.client_access && <OpsClientWorkspace key={data.operator.user_id} support={data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')} call={call} manager={data.client_access_manager} access={data.client_access} userId={data.operator.user_id} />}
 
         {tab === 'requests' && (
           <section className="mt-5 space-y-4">

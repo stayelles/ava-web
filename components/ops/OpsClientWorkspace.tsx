@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Monitor, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react'
 import { cloudAvailability } from './cloud-availability'
+import { OpsSupport } from './OpsSupport'
 import { DesktopAssistance } from './DesktopAssistance'
 
 export type ClientAccess = { permissions: string[]; all_clients: boolean; target_user_ids: string[]; revision?: number }
@@ -50,7 +51,7 @@ const errors: Record<string, string> = {
 const message = (error: unknown) => { const code = error instanceof Error ? error.message : 'Action indisponible'; return errors[code] || code }
 const box = 'rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5'
 const button = 'inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed'
-const stateLabel = (value?: string) => ({ ready: 'Prête', running: 'En marche', provisioning: 'Création en cours', configuring: 'Configuration en cours', error: 'Erreur de création ou de configuration', suspended: 'Suspendue', stopped: 'Arrêtée', deleted: 'Supprimée', active: 'Actif', inactive: 'Inactif', pending: 'En attente', queued: 'En attente', succeeded: 'Terminée', success: 'Terminée', completed: 'Terminée', failed: 'Échec' }[value || ''] || value || '—')
+const stateLabel = (value?: string) => ({ ready: 'Prête', online: 'En ligne', processing: 'En cours', done: 'Terminée', running: 'En marche', provisioning: 'Création en cours', configuring: 'Configuration en cours', error: 'Erreur de création ou de configuration', suspended: 'Suspendue', stopped: 'Arrêtée', deleted: 'Supprimée', active: 'Actif', inactive: 'Inactif', pending: 'En attente', queued: 'En attente', succeeded: 'Terminée', success: 'Terminée', completed: 'Terminée', failed: 'Échec' }[value || ''] || value || '—')
 const date = (value: unknown) => value && Number.isFinite(Date.parse(String(value))) ? new Date(String(value)).toLocaleString('fr-FR') : '—'
 
 function ClientSearch({ call, choose, label = 'E-mail du client' }: { call: Call; choose: (client: Client) => void; label?: string }) {
@@ -62,7 +63,7 @@ function ClientSearch({ call, choose, label = 'E-mail du client' }: { call: Call
   </form>
 }
 
-export function OpsClientWorkspace({ call, manager, access, userId }: { call: Call; manager: boolean; access: ClientAccess; userId: string }) {
+export function OpsClientWorkspace({ call, manager, access, userId, support }: { support: boolean; call: Call; manager: boolean; access: ClientAccess; userId: string }) {
   const [mode, setMode] = useState<'clients' | 'access'>('clients')
   const [client, setClient] = useState<Client | null>(null), [reason, setReason] = useState('')
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null), [busy, setBusy] = useState(''), [notice, setNotice] = useState('')
@@ -122,6 +123,8 @@ export function OpsClientWorkspace({ call, manager, access, userId }: { call: Ca
         {notice && <div role="status" className="break-words rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-sm text-amber-100">{notice}</div>}
         {link && <a href={link} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className={`${button} text-rose-200`}>Ouvrir le bureau Windows ↗</a>}
         {!snapshot ? <div className={`${box} py-14 text-center text-slate-400`}><ShieldCheck className="mx-auto mb-4 text-rose-300" />Sélectionnez un client, puis indiquez le motif de votre intervention.</div> : <>
+          {support && client && permissions.some(p=>['desktop.read','cloud.read','subscription.read'].includes(p)) &&
+            <OpsSupport key={client.id} target={client.id} reason={reason} call={call}/>}
           {snapshot.profile && <div className={box}><h3 className="font-bold">Profil</h3><p className="mt-3 break-all">{String(snapshot.profile.first_name || '')} {String(snapshot.profile.last_name || '')} · {String(snapshot.profile.email || '')}</p><p className="mt-2 text-sm text-slate-400">Inscrit le {date(snapshot.profile.created_at)}</p></div>}
           {snapshot.subscription && <div className={box}><h3 className="font-bold">Abonnement · lecture seule</h3><p className="mt-3">{String(snapshot.subscription.subscription_plan || 'Gratuit')}</p><p className="mt-2 text-sm text-slate-400">Échéance : {date(snapshot.subscription.subscription_expires_at)}<br />Accès Custom : {date(snapshot.subscription.custom_plan_expires_at)}</p></div>}
           {snapshot.desktop && <div className={box}><h3 className="font-bold">Historique Ava Desktop</h3><RecordList title="Sessions moteur" rows={snapshot.desktop.runtime_sessions} /><RecordList title="Presets utilisés" rows={snapshot.desktop.preset_events} /></div>}

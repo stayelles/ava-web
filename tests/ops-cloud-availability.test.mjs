@@ -28,3 +28,8 @@ test('inactive access and unready machines retain their existing restrictions', 
   }
   assert.equal(cloudAvailability('running', { status: 'active', expires_at }, expiry - 1).ready, true)
 })
+
+test('online agent remains accessible only with a valid Cloud entitlement', () => {
+  assert.equal(cloudAvailability('online', {status:'active', expires_at}, expiry-1).ready,true)
+  assert.equal(cloudAvailability('online', {status:'active', expires_at}, expiry).ready,false)
+})
