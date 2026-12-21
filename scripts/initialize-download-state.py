@@ -31,16 +31,19 @@ def initialize(ftp, version):
 if __name__ == "__main__":
     version = json.load(open("release/desktop.json"))["version"]
     for attempt in range(3):
+        stage = "connection"
         try:
             with ftplib.FTP(timeout=60) as ftp:
                 ftp.connect(os.environ["FTP_SERVER"])
+                stage = "login"
                 ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+                stage = "state"
                 created = initialize(ftp, version)
             print("Release state initialized" if created else "Existing release state preserved")
             break
         except (OSError, ftplib.Error, RuntimeError) as error:
             # Server replies can contain account details; do not log their body.
-            print(f"FTP state check attempt {attempt + 1}: {type(error).__name__}")
+            print(f"FTP {stage} attempt {attempt + 1}: {type(error).__name__}", flush=True)
             if attempt == 2:
                 raise SystemExit("Cannot safely initialize release state") from None
             time.sleep(8)
