@@ -4,7 +4,7 @@ import { useEffect, useCallback, useRef, useState } from 'react'
 import { Bot, Copy, ExternalLink, RotateCw, ImagePlus, Loader2, Send, Trash2, X } from 'lucide-react'
 import { motion } from 'framer-motion'
 
-type Turn = { question: string; answer: string; attached: boolean; source: keyof typeof labels; at: string }
+type Turn = { dispatch?:string; awaiting?:boolean; response?:string; answeredAt?:string; question: string; answer: string; attached: boolean; source: keyof typeof labels; at: string }
 type Props = {
   call: (payload: Record<string, unknown>) => Promise<Record<string, unknown>>
   target?: string
@@ -14,6 +14,7 @@ type Props = {
 
 const labels = { local: 'Diagnostic local', manual: 'Réponse ajoutée par vous', chatgpt: 'ChatGPT' }
 const notices: Record<string, string> = {
+  SUPPORT_PENDING_LIMIT: 'Le fil contient une demande en attente qui doit être traitée avant d’ajouter un message.',
   SUPPORT_STALE: 'Ce fil a changé dans un autre onglet. Actualisez le fil avant de poursuivre.',
   CHATGPT_SESSION: 'Connexion ChatGPT indisponible. Réessayez depuis OpS.',
   CHATGPT_PLAN: 'Ce compte n’a pas autorisé l’utilisation du forfait ChatGPT.',
@@ -63,7 +64,10 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
   const [available,setAvailable] = useState(false)
   const [connected,setConnected] = useState(false)
   const [busy,setBusy] = useState(false)
+  const [canSend,setCanSend] = useState(false)
+  const [privateMode,setPrivateMode] = useState(false)
   const [manual,setManual] = useState(false)
+  const forward=canSend&&!privateMode&&!manual&&!connected
   const [answer,setAnswer] = useState('')
   const [copied,setCopied] = useState(false)
   const [connecting,setConnecting] = useState(false)
@@ -79,7 +83,7 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
       'AUTH_SESSION_INVALID','AVA_WEB_SESSION_INVALID','AUTH_REQUIRED'].includes(code)) {
       setTurns([]);setRevision(null);setImage('');setText('');setAnswer('');setMasked(false);setConnected(false)
     }
-    if (code==='CHATGPT_LOGIN') {setConnected(false);setImage('');setMasked(false)}
+    if (code==='CHATGPT_LOGIN') {setPrivateMode(true);setConnected(false);setImage('');setMasked(false)}
     setError(notices[code] || 'Impossible de charger le fil. Vérifiez votre session OpS et actualisez.')
   },[])
   const applyThread=useCallback((result:Record<string,unknown>)=>{
@@ -92,7 +96,7 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
     try{
       const data=await call({action:'support_thread',...scope()})
       if(v!==version.current)return
-      applyThread(data);setAvailable(data.available===true);setConnected(data.connected===true)
+      applyThread(data);setCanSend(data.canSend===true);setAvailable(data.available===true);setConnected(data.connected===true)
       if(data.connected===true)setManual(false)
       else {setImage('');setMasked(false)}
     }catch(e){if(v===version.current)fail(e)}
@@ -103,10 +107,30 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
     const invalidate=()=>{version.current++;login.current?.()}
     return invalidate
   },[refresh])
+  // A reply belongs to the original message. A silent read must never discard
+  // a draft or undo a newer send, navigation or deletion.
+  const hasPending=turns.some(t=>t.awaiting)
+  useEffect(()=>{
+    if(!hasPending||busy||pending||revision===null)return
+    let cancelled=false,readingNow=false
+    async function check(){
+      if(document.hidden||readingNow||locked.current)return
+      readingNow=true
+      const v=version.current
+      try {
+        const data=await call({action:'support_thread',...scope()})
+        if(!cancelled&&v===version.current&&!locked.current&&data.revision!==revision)applyThread(data)
+      }catch(e){if(!cancelled&&v===version.current)fail(e)}
+      finally{readingNow=false}
+    }
+    const timer=window.setInterval(check,20000)
+    document.addEventListener('visibilitychange',check)
+    return ()=>{cancelled=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',check)}
+  },[call,scope,applyThread,fail,hasPending,revision,busy,pending])
   async function connect(){
     setBusy(true);setError('')
     if(connected){
-      try{await call({action:'support_disconnect'});setConnected(false);setImage('');setMasked(false)}
+      try{await call({action:'support_disconnect'});setPrivateMode(true);setConnected(false);setImage('');setMasked(false)}
       catch(e){fail(e)}finally{setBusy(false)}
       return
     }
@@ -146,12 +170,12 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
     (!manual||!!answer.trim()) && (!image||masked) && (!target||(reason?.trim().length||0)>=10)
   async function send(clear=false){
     if(locked.current||busy||(!clear&&!enabled))return
-    locked.current=true;setError('');setConfirmClear(false)
+    locked.current=true;version.current++;setError('');setConfirmClear(false)
     const question=text.trim()
     if(clear)setBusy(true)
     else setPending(question)
     try{
-      const result=await call({action:clear?'support_clear':manual?'support_note':'support_chat',...scope(),revision,
+      const result=await call({action:clear?'support_clear':manual?'support_note':forward?'support_send':'support_chat',...scope(),revision,
         ...(!clear?{question,...(manual?{answer}:{use_chatgpt:connected,...(image?{image,masked}:{})})}:{})})
       applyThread(result)
       if(!clear&&connected&&!manual&&result.source==='local')setError('ChatGPT n’a pas répondu. Le diagnostic local reste disponible.')
@@ -165,23 +189,25 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
     <div className="flex flex-wrap items-center gap-3">
       <Bot className="text-rose-400" size={25}/>
       <div className="min-w-40 flex-1"><h3 className="font-bold text-white">Assistant OpS</h3>
-        <p className="text-xs text-slate-400">{target?'Votre fil privé pour ce client':'Aide générale · aucun dossier consulté'}</p>
+        <p className="text-xs text-slate-400">{target?'Conversation pour ce client':'Aide générale · aucun dossier consulté'}</p>
       </div>
       {onClients&&<button className={control} onClick={onClients}>Consulter un client</button>}
       <button title="Actualiser le fil" aria-label="Actualiser le fil" disabled={wait} className={control} onClick={()=>void refresh()}><RotateCw size={15}/></button>
       {!!turns.length && <button disabled={wait} className={control} onClick={()=>setConfirmClear(true)}><Trash2 size={15}/>Effacer</button>}
     </div>
     {confirmClear && <div role="alert" className="my-3 flex flex-wrap items-center gap-2 text-sm text-rose-100">
-      Effacer définitivement ce fil dans OpS ?
+      Effacer définitivement ce fil dans OpS ? {hasPending && "Les demandes encore en attente seront retirées."}
       <button className={control} onClick={()=>setConfirmClear(false)}>Annuler</button>
       <button className={control} disabled={wait} onClick={()=>void send(true)}>Confirmer</button>
     </div>}
     {revision!==null && <div className="my-4 flex flex-wrap items-center gap-2 border-y border-white/10 py-3">
-      <span className="mr-auto text-sm font-medium text-rose-200">{connected?'Votre compte ChatGPT':'Diagnostic local'}</span>
+      <span className="mr-auto text-sm font-medium text-rose-200">{forward?'Support Ava':connected?'Votre compte ChatGPT':'Diagnostic local'}</span>
       {available&&<button disabled={wait} className={control} data-oai-siwc-button="" onClick={()=>void connect()}>{connected?'Déconnecter ChatGPT':'Continuer avec ChatGPT'}</button>}
-      {!connected && <button disabled={wait} className={control} onClick={()=>{setManual(!manual); setCopied(false)}}>{manual?'Retour au diagnostic':'Utiliser mon ChatGPT'}</button>}
+      {canSend&&!connected&&!manual&&<button type="button" className={control} disabled={wait||!!text.trim()} onClick={()=>setPrivateMode(!privateMode)}>{privateMode?'Contacter le support':'Diagnostic privé'}</button>}
+      {!connected && (!canSend||privateMode) && <button disabled={wait} className={control} onClick={()=>{setManual(!manual); setCopied(false)}}>{manual?'Retour au diagnostic':'Utiliser mon ChatGPT'}</button>}
       {connecting && <button className={control} onClick={()=>{login.current?.();setBusy(false)}}>Annuler la connexion</button>}
     </div>}
+    {forward && <p className="mb-3 text-sm leading-5 text-slate-300">Écrivez ici. Votre message et le diagnostic sont transmis au responsable et à son assistant Codex. La réponse du support apparaît dans ce fil. Masquez les informations sensibles.</p>}
     {!turns.length && !pending && revision!==null && <div className="my-4 flex flex-wrap gap-2">
       {(target?['Pourquoi Ava Cloud indique déconnecté ?','Pourquoi une seule position à la fois ?','Que vérifier pour cet abonnement ?']:['Quelle capture demander pour un blocage MT5 ?','Comment diagnostiquer une déconnexion Cloud ?']).map(q=>
         <button key={q} type="button" className={control+' text-left'} onClick={()=>{setText(q);setCopied(false);field.current?.focus()}}>{q}</button>)}
@@ -193,6 +219,11 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
           <div className="mb-1 text-xs text-slate-400">{labels[t.source]} · {new Date(t.at).toLocaleString('fr-FR')}</div>
           {t.answer}{t.source==='local'&&t.attached&&' Capture non analysée.'}
         </div>
+        {t.awaiting&&<p className="text-xs text-amber-200">Transmis au support · En attente de réponse</p>}
+        {t.response&&<div className="max-w-[95%] rounded-2xl rounded-bl-sm border border-emerald-400/20 bg-emerald-400/5 px-4 py-3 text-emerald-50">
+          <div className="mb-1 text-xs text-emerald-300">Support Ava{t.answeredAt?' · '+new Date(t.answeredAt).toLocaleString('fr-FR'):''}</div>
+          {t.response}
+        </div>}
       </div>)}
       {(pending||busy)&&<p className="flex items-center gap-2 text-slate-400"><Loader2 size={16} className="animate-spin"/>{pending?'Vérification en cours…':'Chargement…'}</p>}
     </div>
@@ -225,9 +256,68 @@ export function OpsSupport({call, target, reason, onClients}: Props) {
           <input hidden ref={file} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)void attach(f);e.target.value=''}}/>
           <button className={control} disabled={reading||wait} type="button" onClick={()=>file.current?.click()}><ImagePlus size={15}/>{reading?'Préparation…':'Capture'}</button>
         </>}
-        <button type="submit" disabled={!enabled} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-500 disabled:opacity-50"><Send size={15}/>{manual?'Ajouter au fil':connected?'Envoyer à ChatGPT':'Diagnostiquer'}</button>
+        <button type="submit" disabled={!enabled} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-500 disabled:opacity-50"><Send size={15}/>{manual?'Ajouter au fil':connected?'Envoyer à ChatGPT':forward?'Envoyer au support':'Diagnostiquer'}</button>
       </div>
     </form>
-    <p className="mt-3 text-xs leading-5 text-slate-400">OpS conserve vos 30 derniers échanges par fil, sans les images. {connected?'ChatGPT reçoit votre question, les six derniers échanges, les faits autorisés et la capture jointe. Les limites de votre forfait s’appliquent.':'Aucun envoi automatique à ChatGPT.'} Masquez les informations sensibles. Les actions restent soumises à vos autorisations.</p>
+    <p className="mt-3 text-xs leading-5 text-slate-400">OpS conserve vos 30 derniers échanges par fil, sans les images. {connected?'ChatGPT reçoit votre question, les six derniers échanges, les faits autorisés et la capture jointe. Les limites de votre forfait s’appliquent.':forward?'Seuls les envois au support sont partagés.':'Aucun envoi automatique à ChatGPT.'} Masquez les informations sensibles. Les actions restent soumises à vos autorisations.</p>
   </motion.section>
+}
+
+type InboxItem = { id:string; sender:string; at:string; client:string|null; question:string; diagnostic:string }
+
+export function OpsInbox({call}: Pick<Props,'call'>) {
+  const [messages,setMessages]=useState<InboxItem[]>([])
+  const [drafts,setDrafts]=useState<Record<string,string>>({})
+  const [error,setError]=useState('')
+  const [sending,setSending]=useState('')
+  const [loaded,setLoaded]=useState(false)
+  const version=useRef(0)
+  const locked=useRef(false)
+  const reload=useCallback(async()=>{
+    if(locked.current||document.hidden)return
+    const v=++version.current
+    try {
+      const result=await call({action:'support_inbox'})
+      if(!Array.isArray(result.messages))throw Error()
+      if(v!==version.current)return
+      setMessages(result.messages as InboxItem[])
+      setLoaded(true)
+      setError('')
+    } catch {
+      if(v===version.current) {setMessages([]);setError('Réception indisponible. Vérifiez votre connexion à OpS.')}
+    }
+  },[call])
+  useEffect(()=>{
+    void reload()
+    const timer=window.setInterval(()=>void reload(),20000)
+    document.addEventListener('visibilitychange',reload)
+    const invalidate=()=>{version.current++}
+    return ()=>{invalidate();window.clearInterval(timer);document.removeEventListener('visibilitychange',reload)}
+  },[reload])
+  async function respond(id:string) {
+    const answer=drafts[id]?.trim()
+    if(!answer||locked.current)return
+    locked.current=true;version.current++;setSending(id);setError('')
+    try {
+      await call({action:'support_reply',message_id:id,answer})
+      setMessages(list=>list.filter(m=>m.id!==id))
+      setDrafts(d=>({...d,[id]:''}))
+    } catch(e) {
+      setError(notices[e instanceof Error?e.message:'']||'Réponse non confirmée. Actualisez la boîte de réception.')
+    } finally {locked.current=false;setSending('')}
+  }
+  return <section aria-label="Messages de l’équipe" className="mb-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5">
+    <div className="flex items-center justify-between gap-3">
+      <h3 className="font-bold text-white">Messages de l’équipe {loaded&&!!messages.length&&'· '+messages.length}</h3>
+      <button type="button" className={control} disabled={!!sending} onClick={()=>void reload()} aria-label="Actualiser les messages"><RotateCw size={15}/></button>
+    </div>
+    {error?<p role="alert" className="text-sm text-rose-200">{error}</p>:!messages.length&&<p className="mt-2 text-sm text-slate-400">{loaded?'Aucun message en attente.':'Chargement…'}</p>}
+    {messages.map(m=><article key={m.id} className="mt-4 border-t border-white/10 pt-4 text-sm">
+      <p className="text-slate-400"><strong className="text-rose-200">{m.sender}</strong> · {m.client?'Dossier '+m.client:'Général'} · {new Date(m.at).toLocaleString('fr-FR')}</p>
+      <p className="my-3 whitespace-pre-wrap break-words text-slate-100">{m.question}</p>
+      <details className="mb-3 whitespace-pre-wrap text-slate-300"><summary className="cursor-pointer text-xs">Diagnostic local</summary>{m.diagnostic}</details>
+      <textarea rows={2} maxLength={1800} className="w-full rounded-xl border border-white/10 bg-slate-950/60 p-3 text-white" aria-label={'Réponse pour '+m.sender} placeholder="Répondre au collaborateur…" readOnly={sending===m.id} value={drafts[m.id]??''} onChange={e=>{const value=e.target.value;setDrafts(d=>({...d,[m.id]:value}))}}/>
+      <button type="button" className={control+' mt-2'} disabled={!!sending||!drafts[m.id]?.trim()} onClick={()=>void respond(m.id)}><Send size={14}/>{sending===m.id?'Envoi…':'Répondre dans le fil'}</button>
+    </article>)}
+  </section>
 }

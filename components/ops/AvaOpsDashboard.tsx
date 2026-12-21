@@ -6,7 +6,7 @@ import {
   FileClock, Loader2, LockKeyhole, LogOut, Plus, RefreshCw,
   MessageSquareText, ShieldCheck, UserPlus, Users, X, XCircle,
 } from 'lucide-react'
-import { OpsSupport } from './OpsSupport'
+import { OpsInbox, OpsSupport } from './OpsSupport'
 import { OpsSubscriptionBenefits, type BenefitPolicy } from './OpsSubscriptionBenefits'
 import { OpsClientWorkspace, type ClientAccess } from './OpsClientWorkspace'
 import { StaffProfile, roleNames } from './OpsSupervision'
@@ -291,7 +291,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
         </nav>
 
         {tab === 'subscriptions' && (data.operator.ops_role === 'owner' || data.benefit_policies.some(p => p.user_id === data.operator.user_id && (p.extension_days || p.upgrade_days))) && <OpsSubscriptionBenefits call={call} owner={data.operator.ops_role === 'owner'} policy={data.benefit_policies.find(p=>p.user_id === data.operator.user_id)} />}
-        {tab === 'assistant' && (data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')) && <div className="mx-auto mt-5 max-w-3xl"><OpsSupport key={data.operator.user_id} call={call} onClients={data.client_access?.permissions.length ? ()=>setTab('clients') : undefined}/></div>}
+        {tab === 'assistant' && (data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')) && <div className="mx-auto mt-5 max-w-3xl">{data.operator.ops_role==='owner'&&<OpsInbox key={'inbox-'+data.operator.user_id} call={call}/>}<OpsSupport key={data.operator.user_id} call={call} onClients={data.client_access?.permissions.length ? ()=>setTab('clients') : undefined}/></div>}
         {tab === 'clients' && data.client_access && <OpsClientWorkspace key={data.operator.user_id} support={data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')} call={call} manager={data.client_access_manager} access={data.client_access} userId={data.operator.user_id} />}
 
         {tab === 'requests' && (
