@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import Script from "next/script";
+import StoreScript from "./StoreScript";
 import "./globals.css";
 
 const inter = Inter({
@@ -138,12 +138,12 @@ export default function RootLayout({
         />
         <script
           id="whop-pixel"
-          dangerouslySetInnerHTML={{ __html: WHOP_PIXEL_SCRIPT }}
+          dangerouslySetInnerHTML={{ __html: "if(!location.pathname.startsWith('/recharge')){" + WHOP_PIXEL_SCRIPT + "}" }}
         />
       </head>
       <body className="min-h-full flex flex-col bg-slate-950 text-white">
         {children}
-        <Script src="https://gumroad.com/js/gumroad.js" strategy="afterInteractive" />
+        <StoreScript />
       </body>
     </html>
   );

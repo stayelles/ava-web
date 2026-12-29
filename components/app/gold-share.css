@@ -1,0 +1,271 @@
+.gcStrip,
+.gcWallet,
+.gcTerms,
+.gcLock {
+  font:
+    500 13px/1.45 system-ui,
+    sans-serif;
+  color: #f2f6ff;
+  font-variant-numeric: tabular-nums;
+  --tone: #64e7c1;
+  --muted: #a9bad3;
+  --line: #2c394f;
+  color-scheme: dark;
+  box-sizing: border-box;
+}
+.gcStrip.gc-watch {
+  --tone: #ffc564;
+}
+.gcStrip.gc-low {
+  --tone: #ff9087;
+}
+.gcStrip.gc-offline {
+  --tone: #acbbcd;
+}
+.gcStrip {
+  display: flex;
+  align-items: center;
+  gap: 8px clamp(12px, 2vw, 32px);
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  z-index: 4;
+  padding: 10px 18px;
+  background: #0d1626;
+  border-block: 1px solid #22314a;
+  position: sticky;
+  top: 0;
+  -webkit-app-region: no-drag;
+}
+.gcStrip .gcName {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #ffd88b;
+  font-weight: 750;
+  font-size: 15px;
+}
+.gcStrip small,
+.gcWallet small {
+  color: var(--muted);
+  font-size: 11px;
+  display: block;
+  font-weight: 500;
+}
+.gcStrip strong,
+.gcWallet strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.gcStrip b,
+.gcGauge span {
+  color: var(--tone);
+}
+.gcGauge {
+  flex: 1 1 152px;
+  max-width: 320px;
+}
+.gcGauge > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.gcGauge small {
+  display: inline;
+}
+.gcGauge meter {
+  width: 100%;
+  height: 9px;
+  display: block;
+  background: none;
+}
+.gcGauge meter::-webkit-meter-bar {
+  background: #243148;
+  border: 0;
+  height: 5px;
+}
+.gcGauge meter::-webkit-meter-optimum-value {
+  background: var(--tone);
+}
+.gcGauge meter::-moz-meter-bar {
+  background: var(--tone);
+}
+.gcStrip button,
+.gcWallet button,
+.gcTerms button,
+.gcLock button,
+.gcWallet input {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: #eff4ff;
+  font: inherit;
+  font-weight: 600;
+  background: #18253a;
+  cursor: pointer;
+}
+.gcStrip button,
+.gcWallet .gcPay,
+.gcTerms button {
+  margin-left: auto;
+  background: #ffdc95;
+  color: #281a06;
+  border-color: transparent;
+}
+.gcStrip button:hover,
+.gcWallet button:hover,
+.gcTerms button:hover {
+  filter: brightness(1.13);
+}
+.gcWallet button:disabled,
+.gcTerms button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.gcTerms {
+  border: 1px solid #765e32;
+  padding: 14px;
+  border-radius: 14px;
+  background: #211e1c;
+}
+.gcTerms p,
+.gcWallet p {
+  margin: 8px 0 12px;
+  color: #c4cfe0;
+}
+.gcTerms strong {
+  color: #ffdc95;
+}
+.gcWallet {
+  background: #0b1321;
+  padding: 22px;
+  border: 1px solid var(--line);
+  width: min(94vw, 680px);
+  border-radius: 20px;
+  margin: auto;
+  max-height: 88dvh;
+  overflow: auto;
+  box-shadow: 0 25px 100px #0008;
+}
+.gcWallet::backdrop {
+  background: #020812b8;
+  backdrop-filter: blur(5px);
+}
+.gcRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.gcRow h2 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0 auto 0 0;
+}
+.gcWallet .gcStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #111e32;
+}
+.gcWallet strong {
+  font-size: clamp(13px, 3vw, 19px);
+  overflow-wrap: anywhere;
+}
+.gcWallet .gcRow button[aria-pressed='true'] {
+  border-color: #ffd88b;
+  color: #ffd88b;
+}
+.gcWallet input {
+  width: 120px;
+  cursor: text;
+}
+.gcWallet details {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.gcWallet summary {
+  cursor: pointer;
+}
+.gcWallet table {
+  width: 100%;
+  font-size: 12px;
+  text-align: right;
+}
+.gcWallet td,
+.gcWallet th {
+  padding: 6px 0;
+}
+.gcWallet tr > :first-child {
+  text-align: left;
+}
+.gcLock {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  z-index: 2147483647;
+  text-align: center;
+  background: #080f1e;
+}
+.gcLock strong {
+  font-size: 24px;
+}
+.gcLock code {
+  display: block;
+  user-select: all;
+  letter-spacing: 2px;
+  color: #ffdc95;
+  margin: 18px;
+}
+@media (max-width: 600px) {
+  .gcStrip {
+    gap: 7px 13px;
+    padding: 9px 10px;
+  }
+  .gcWallet {
+    padding: 13px;
+  }
+  .gcWallet .gcStats {
+    gap: 5px;
+    padding: 9px;
+  }
+  .gcStrip .gcGauge {
+    min-width: 52%;
+  }
+}
+
+.gcPage { display:grid;place-items:center;min-height:100dvh;background:#050a16;padding:clamp(10px,4vw,36px) 0 }
+.gcPage .gcDirect { max-height:none;width:min(94vw,600px);padding:clamp(16px,4vw,30px) }
+.gcBrand,.gcMethods button,.gcPacks button { display:flex;gap:6px;align-items:center;justify-content:center }
+.gcBrand { justify-content:flex-start;gap:10px;font-size:15px;font-weight:650 }
+.gcBrand img { border-radius:12px }
+.gcBrand svg { margin-left:auto;color:#78dec1 }
+.gcDirect h1 { font-size:clamp(22px,5vw,28px);font-weight:680;letter-spacing:-.03em;margin:20px 0 8px }
+.gcDirect a { display:inline-block;color:#a6cafe;margin-top:18px }
+.gcPurchase { margin:16px 0;border-block:1px solid var(--line);padding:14px 0 }
+.gcRecipient { color:var(--muted);overflow-wrap:anywhere }
+.gcRecipient b { color:#eff6ff;margin-left:5px }
+.gcPacks,.gcMethods { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:14px 0 }
+.gcMethods { grid-template-columns:1fr 1.15fr }
+.gcPurchase button { min-height:43px;padding:8px 3px;letter-spacing:-.01em }
+.gcPurchase button[aria-pressed=true] { border-color:#ffda8b;background:#ffda8b13;color:#ffda8b }
+.gcPurchase button:focus-visible,.gcPurchase input:focus-visible { outline:2px solid #a6cafe;outline-offset:2px }
+.gcMethods .gcPay { margin:0 }
+.gcAmount { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap }
+.gcAmount label { display:grid;gap:4px;color:#bfccdf;font-size:12px }
+.gcAmount input { width:128px;font-size:16px }
+.gcAmount>div { text-align:right }
+.gcAmount strong { color:#80e7c9;font-size:clamp(15px,3vw,20px) }
+.gcWallet [role=alert] { color:#ffb6a8;margin-block:10px }
+@media(max-width:530px) {
+  .gcPacks { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .gcPacks button:last-child { grid-column:span 3 }
+  .gcMethods { grid-template-columns:1fr }
+  .gcAmount input { width:104px }
+}

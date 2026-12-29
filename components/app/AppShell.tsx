@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { AvaUniverses } from '@/components/AvaUniverses'
 import { AssistancePresence } from './admin/AssistancePresence'
+import { GoldAccount } from './GoldAccount'
 import { Sidebar } from './Sidebar'
 import { BottomTabs } from './BottomTabs'
 import { VoiceTab } from './tabs/VoiceTab'
@@ -112,6 +113,9 @@ export function AppShell({ user, permissions, onLogout, onUpdatePin, onRefresh, 
           </span>
         </div>
 
+        {!assistance && activeTab === 'subscription' && (
+          <GoldAccount key={user.id} user={user} en={settings.language === 'en'} subscription />
+        )}
         {/* Tab content */}
         <div className="flex-1 overflow-hidden flex flex-col pb-16 lg:pb-0">
           {activeTab === 'voice' && (

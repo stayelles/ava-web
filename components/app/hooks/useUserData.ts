@@ -111,6 +111,11 @@ async function loadMemory(user: UserData) {
   return response.ok ? String(data.summary ?? '') : ''
 }
 
+function lockedAccountMessage(data:Record<string,unknown>) {
+  const ref=String(data.reference??'')
+  return data.error==='ACCOUNT_LOCKED' && /^AVA-[A-F0-9]{12}$/.test(ref)
+    ? 'Compte bloqué. Transmets le code '+ref+' au service client Ava.' : ''
+}
 export function useUserData() {
   const [user, setUser] = useState<UserData | null>(null)
   const [loginLoading, setLoginLoading] = useState(false)
@@ -136,6 +141,8 @@ export function useUserData() {
     const { response, data } = await edgeRequest(
       'ava-session-bootstrap', { surface: 'web' }, session.access_token,
     )
+    const blocked=lockedAccountMessage(data)
+    if(blocked) {setUser(null);setLoginError(blocked);return}
     if (!response.ok) throw new AuthResponseError(response.status, String(data.error ?? 'SESSION_BOOTSTRAP_FAILED'))
     await commitBootstrap(data)
   }, [commitBootstrap])
@@ -223,6 +230,8 @@ export function useUserData() {
       })
       if (error || !verified.session) throw new Error('OTP_INVALID')
       const linked = await linkAuthenticatedSession(verified.session)
+      const blocked=lockedAccountMessage(linked.data)
+      if(blocked){setLoginError(blocked);return {ok:false,error:blocked}}
       if (linked.response.ok) {
         await commitBootstrap(linked.data)
         return { ok: true }
@@ -257,6 +266,8 @@ export function useUserData() {
       const { data } = await supabaseAuth.auth.getSession()
       if (!data.session) throw new Error('AUTH_SESSION_INVALID')
       const linked = await linkAuthenticatedSession(data.session)
+      const blocked=lockedAccountMessage(linked.data)
+      if(blocked){setLoginError(blocked);return {ok:false,error:blocked}}
       if (!linked.response.ok) throw new Error(String(linked.data.error ?? 'ACCOUNT_LINK_FAILED'))
       await commitBootstrap(linked.data)
       pendingMfaFactorId.current = ''
