@@ -1,6 +1,6 @@
 {
   "name": "ava-web",
-  "version": "0.5.139",
+  "version": "0.5.141",
   "private": true,
   "scripts": {
     "dev": "next dev",
