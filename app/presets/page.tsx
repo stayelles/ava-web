@@ -12,6 +12,7 @@ type Preset = {
   title: string
   description: string
   compatible_plans: Array<'custom_pro' | 'custom_ultra' | 'custom_max'>
+  market_scope?: Array<'boom' | 'crash' | 'gold'>
   minimum_equity_usd: number
   recommended_equity_min_usd: number | null
   recommended_equity_max_usd: number | null
@@ -21,7 +22,12 @@ type Preset = {
   updated_at: string
 }
 
+const MARKET_NAMES = { boom: 'Boom', crash: 'Crash', gold: 'Gold' } as const
+const supportsPrepaid = (p: Preset) => p.compatible_plans.includes('custom_max')
+  && !!p.market_scope?.length && p.market_scope.every(m => Object.prototype.hasOwnProperty.call(MARKET_NAMES, m))
+
 const PLAN_LABELS = {
+  prepaid: 'Sans abonnement',
   custom_pro: 'Custom Pro',
   custom_ultra: 'Custom Ultra',
   custom_max: 'Custom Max / Spécial',
@@ -50,7 +56,7 @@ export default function PresetsPage() {
 
   const visible = useMemo(() => filter === 'all'
     ? presets
-    : presets.filter(preset => preset.compatible_plans.includes(filter)), [filter, presets])
+    : presets.filter(preset => filter === 'prepaid' ? supportsPrepaid(preset) : preset.compatible_plans.includes(filter)), [filter, presets])
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#020617] text-white">
@@ -71,14 +77,15 @@ export default function PresetsPage() {
           <p className="mt-6 text-xs font-black uppercase tracking-[0.24em] text-rose-300">Bibliothèque officielle</p>
           <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-6xl">Presets Ava Volatility</h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-400">
-            Des configurations publiées et signées par Ava. L’application vérifie le plan, la signature et le capital minimum avant de proposer l’installation.
+            Ava Desktop vérifie tes accès, la signature et le capital minimum avant l’installation.
+            {filter === 'prepaid' && <span className="mt-2 block text-sm text-emerald-200">Avec tes crédits actifs, ouvre le preset dans Ava Desktop 1.6.91 ou plus récent. Confirme les marchés à l’arrêt du moteur.</span>}
           </p>
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
           <Filter size={15} className="mr-1 text-slate-500" />
-          {(['all', 'custom_pro', 'custom_ultra', 'custom_max'] as const).map(item => (
-            <button key={item} type="button" onClick={() => setFilter(item)} className={`rounded-full border px-4 py-2 text-xs font-black transition-colors ${filter === item ? 'border-rose-300/45 bg-rose-400/15 text-rose-100' : 'border-white/10 bg-white/[0.03] text-slate-500 hover:text-white'}`}>
+          {(['all', 'prepaid', 'custom_pro', 'custom_ultra', 'custom_max'] as const).map(item => (
+            <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className={`rounded-full border px-4 py-2 text-xs font-black transition-colors ${filter === item ? 'border-rose-300/45 bg-rose-400/15 text-rose-100' : 'border-white/10 bg-white/[0.03] text-slate-500 hover:text-white'}`}>
               {item === 'all' ? 'Tous' : PLAN_LABELS[item]}
             </button>
           ))}
@@ -98,6 +105,8 @@ export default function PresetsPage() {
                 <h2 className="mt-6 text-xl font-black">{preset.title}</h2>
                 <p className="mt-3 flex-1 text-sm leading-6 text-slate-400">{preset.description || 'Configuration Ava Volatility vérifiée.'}</p>
                 <div className="mt-5 flex flex-wrap gap-2">
+                  {!!preset.market_scope?.length && <span className="w-full text-xs font-bold text-slate-200">{preset.market_scope.map(m => MARKET_NAMES[m]).join(' + ')}</span>}
+                  {supportsPrepaid(preset) && <span className="rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1 text-[10px] font-bold text-emerald-200">Sans abonnement</span>}
                   {preset.compatible_plans.map(plan => <span key={plan} className="rounded-full border border-white/10 bg-slate-950/60 px-2.5 py-1 text-[10px] font-bold text-slate-400">{PLAN_LABELS[plan]}</span>)}
                 </div>
                 <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/55 p-3 text-xs text-slate-400">

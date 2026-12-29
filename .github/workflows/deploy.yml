@@ -104,7 +104,16 @@ jobs:
       - name: Verify public downloads and update feeds
         run: node scripts/verify-desktop-downloads.mjs
 
-      - name: Save public download verification
+      - name: Record verified download checksums
+        run: |
+          echo '### Public download verification' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat release-verification.json >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Archive additional copy of verification when storage is available
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: desktop-download-verification

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Monitor, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react'
 import { cloudAvailability } from './cloud-availability'
 import { OpsSupport } from './OpsSupport'
+import { StrategyAssistance } from './StrategyAssistance'
 import { DesktopAssistance } from './DesktopAssistance'
 
 export type ClientAccess = { permissions: string[]; all_clients: boolean; target_user_ids: string[]; revision?: number }
@@ -63,7 +64,7 @@ function ClientSearch({ call, choose, label = 'E-mail du client' }: { call: Call
   </form>
 }
 
-export function OpsClientWorkspace({ call, manager, access, userId, support }: { support: boolean; call: Call; manager: boolean; access: ClientAccess; userId: string }) {
+export function OpsClientWorkspace({ call, manager, access, userId, support, strategyAdmin }: { strategyAdmin:boolean; support: boolean; call: Call; manager: boolean; access: ClientAccess; userId: string }) {
   const [mode, setMode] = useState<'clients' | 'access'>('clients')
   const [client, setClient] = useState<Client | null>(null), [reason, setReason] = useState('')
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null), [busy, setBusy] = useState(''), [notice, setNotice] = useState('')
@@ -127,6 +128,8 @@ export function OpsClientWorkspace({ call, manager, access, userId, support }: {
             <OpsSupport key={userId + ':' + client.id} target={client.id} reason={reason} call={call}/>}
           {snapshot.profile && <div className={box}><h3 className="font-bold">Profil</h3><p className="mt-3 break-all">{String(snapshot.profile.first_name || '')} {String(snapshot.profile.last_name || '')} · {String(snapshot.profile.email || '')}</p><p className="mt-2 text-sm text-slate-400">Inscrit le {date(snapshot.profile.created_at)}</p></div>}
           {snapshot.subscription && <div className={box}><h3 className="font-bold">Abonnement · lecture seule</h3><p className="mt-3">{String(snapshot.subscription.subscription_plan || 'Gratuit')}</p><p className="mt-2 text-sm text-slate-400">Échéance : {date(snapshot.subscription.subscription_expires_at)}<br />Accès Custom : {date(snapshot.subscription.custom_plan_expires_at)}</p></div>}
+          {strategyAdmin && client && client.id!==userId && permissions.includes('desktop.read') &&
+            <StrategyAssistance key={client.id} target={client.id} reason={reason} call={call}/>}
           {snapshot.desktop && <div className={box}><h3 className="font-bold">Historique Ava Desktop</h3><RecordList title="Sessions moteur" rows={snapshot.desktop.runtime_sessions} /><RecordList title="Presets utilisés" rows={snapshot.desktop.preset_events} /></div>}
           {permissions.includes('cloud.read') && <div className={`${box} space-y-4`}><h3 className="flex items-center gap-2 font-bold"><Monitor size={20} className="text-sky-300" />Ava Cloud</h3>
             {!snapshot.cloud ? <p className="text-slate-400">Aucune machine créée pour ce client.</p> : <><div className="grid gap-3 text-sm sm:grid-cols-2"><p>État : <strong>{stateLabel(snapshot.cloud.state)}</strong><br /><span className="text-slate-400">Région : {snapshot.cloud.region || '—'}</span></p><p>Dernier signal : {date(snapshot.cloud.last_heartbeat_at)}<br /><span className="text-slate-400">Accès Cloud : <strong className={availability.status === 'expired' ? 'text-amber-200' : undefined}>{cloudStatusLabel}</strong><br />Échéance : {date(snapshot.cloud_entitlement?.expires_at)}</span></p><p>Ava {snapshot.cloud.ava_version || '—'} · Bridge {snapshot.cloud.bridge_version || '—'} · Agent {snapshot.cloud.agent_version || '—'}</p><p>{snapshot.cloud.last_heartbeat_at ? <>Ava : {snapshot.cloud.ava_running ? 'démarré' : 'arrêté'} · MT5 : {snapshot.cloud.mt5_connected ? 'connecté' : 'déconnecté'}</> : 'État Ava / MT5 non reçu'}</p></div>

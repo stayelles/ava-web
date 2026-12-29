@@ -292,7 +292,7 @@ export function AvaOpsDashboard({ user, onLogout }: { user: UserData; onLogout: 
 
         {tab === 'subscriptions' && (data.operator.ops_role === 'owner' || data.benefit_policies.some(p => p.user_id === data.operator.user_id && (p.extension_days || p.upgrade_days))) && <OpsSubscriptionBenefits call={call} owner={data.operator.ops_role === 'owner'} policy={data.benefit_policies.find(p=>p.user_id === data.operator.user_id)} />}
         {tab === 'assistant' && (data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')) && <div className="mx-auto mt-5 max-w-3xl">{data.operator.ops_role==='owner'&&<OpsInbox key={'inbox-'+data.operator.user_id} call={call}/>}<OpsSupport key={data.operator.user_id} call={call} onClients={data.client_access?.permissions.length ? ()=>setTab('clients') : undefined}/></div>}
-        {tab === 'clients' && data.client_access && <OpsClientWorkspace key={data.operator.user_id} support={data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')} call={call} manager={data.client_access_manager} access={data.client_access} userId={data.operator.user_id} />}
+        {tab === 'clients' && data.client_access && <OpsClientWorkspace strategyAdmin={['owner','admin'].includes(data.operator.ops_role)} key={data.operator.user_id} support={data.operator.ops_role==='owner'||data.operator.permissions.includes('requests.create')} call={call} manager={data.client_access_manager} access={data.client_access} userId={data.operator.user_id} />}
 
         {tab === 'requests' && (
           <section className="mt-5 space-y-4">
