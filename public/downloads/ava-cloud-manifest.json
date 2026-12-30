@@ -1,10 +1,10 @@
 {
   "ava": {
-    "version": "1.6.97",
+    "version": "1.6.98",
     "windows_url": ""
   },
   "bridge": {
-    "version": "2.24",
+    "version": "2.25",
     "url": ""
   },
   "agent": {
@@ -14,15 +14,15 @@
   },
   "safe_updates": {
     "ava": {
-      "version": "1.6.97",
-      "windows_url": "https://call-ava.com/downloads/AvaSetup-1.6.97.exe",
+      "version": "1.6.98",
+      "windows_url": "https://call-ava.com/downloads/AvaSetup-1.6.98.exe",
       "silent_args": "/S",
-      "sha256": "db9d076ef421674aa6c04e55b28faf8a13276c36adcce0330d8eb73567396971"
+      "sha256": "b5619d1d528b6cb7847d4ccd2a6cef1d50fd6ccb15ac608ba95929e85871a0fb"
     },
     "bridge": {
-      "version": "2.24",
-      "url": "https://call-ava.com/downloads/AvaBridgeEA-2.24.ex5",
-      "sha256": "e5606dad3b75f14de3ca63d86f2c8d6b1a8e8d9b6f6a456ccecdfb114948ca8a"
+      "version": "2.25",
+      "url": "https://call-ava.com/downloads/AvaBridgeEA-2.25.ex5",
+      "sha256": "5688b3b2f6ba63d6aa261a639e9bb977421e9f6720513d7abb648c8d4c33e08a"
     }
   }
 }
