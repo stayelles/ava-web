@@ -79,13 +79,13 @@ export default function PresetsPage() {
           </div>
         </nav>
 
-        <motion.header {...fade} className="mt-10 sm:mt-14">
+        <header className="mt-10 sm:mt-14">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.17em] text-rose-300"><Layers3 size={16}/> Ava Volatility · Bibliothèque officielle</p>
           <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Recettes de trading</h1>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">Compare les presets testés en démo selon la durée, les gains encaissés et le capital conseillé. Les résultats passés ne garantissent aucun gain.</p>
-        </motion.header>
+        </header>
 
-        <motion.section {...fade} aria-label="Filtrer les recettes" className="mt-7 rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:p-5">
+        <section aria-label="Filtrer les recettes" className="mt-7 rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             {(['all', 'prepaid', 'custom_pro', 'custom_ultra', 'custom_max'] as const).map(item => (
               <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className={'rounded-full border px-3 py-2 text-xs font-bold transition-colors '+(filter===item?'border-rose-300/50 bg-rose-400/15 text-rose-100':'border-white/10 text-slate-300 hover:border-white/30')}>
@@ -109,7 +109,7 @@ export default function PresetsPage() {
             ))}
           </div>
           {filter==='prepaid' && <p className="mt-3 text-xs text-slate-300">Avec tes crédits actifs, confirme les marchés dans Ava Desktop 1.6.91 ou plus récent, moteur arrêté.</p>}
-        </motion.section>
+        </section>
 
         {loading && <p role="status" className="mt-12 flex items-center justify-center gap-3 text-slate-300"><Loader2 size={18} className="animate-spin"/> Chargement des recettes…</p>}
         {error && <p role="alert" className="mt-10 rounded-2xl bg-rose-400/10 p-5 text-rose-100">{error}</p>}
