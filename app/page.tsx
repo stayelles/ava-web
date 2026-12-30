@@ -30,7 +30,6 @@ import {
 } from "@/lib/landing-translations";
 import {
   PADDLE_PRICE_CUSTOM_PRO,
-  PADDLE_PRICE_CUSTOM_ULTRA,
   PADDLE_PRICE_CUSTOM_MAX,
 } from "@/components/app/constants";
 import { AvaUniverses } from "@/components/AvaUniverses";
@@ -817,27 +816,6 @@ function Pricing() {
       ],
     },
     {
-      id: 'custom_ultra',
-      name: 'Custom Ultra',
-      price: '€399.99',
-      priceId: PADDLE_PRICE_CUSTOM_ULTRA,
-      badge: tl({ fr: 'Haute performance', en: 'High performance', de: 'Hohe Leistung', tr: 'Yüksek performans', es: 'Alto rendimiento' }),
-      description: tl({
-        fr: 'Pour usage intensif, limites élevées et accompagnement plus poussé.',
-        en: 'For intensive usage, higher limits and closer support.',
-        de: 'Für intensive Nutzung, höhere Limits und engere Betreuung.',
-        tr: 'Yoğun kullanım, daha yüksek limitler ve daha yakın destek için.',
-        es: 'Para uso intensivo, límites más altos y soporte más cercano.',
-      }),
-      features: [
-        'Tout Custom Pro inclus',
-        'Limites élevées',
-        'Automatisations étendues',
-        'Support renforcé',
-        'Configuration avancée',
-      ],
-    },
-    {
       id: 'custom_max',
       name: 'Custom Max',
       price: '€999.99',
@@ -851,7 +829,7 @@ function Pricing() {
         es: 'El plan máximo para uso intensivo, límites altos y soporte prioritario.',
       }),
       features: [
-        'Tout Custom Ultra inclus',
+        'Tout Custom Pro inclus',
         'Limites maximales',
         'Automatisations premium',
         'Accompagnement prioritaire',
@@ -869,28 +847,28 @@ function Pricing() {
     {
       section: 'IA et moteur',
       rows: [
-        ['Modèles IA', 'Ava 1.1.29 + 1.1.59', 'Pro + Objective 1h', 'Tous les modèles Ava'],
-        ['Vertex/Cortex', 'Automatique', 'Automatique + main libre', 'Main libre complète'],
-        ['Lot IA dynamique', 'Réservé Dev', 'Réservé Dev', 'Réservé Dev'],
-        ['SELL Volatility', 'Verrouillé', 'Verrouillé', 'Activable'],
+        ['Modèles IA', 'Ava 1.1.29 + 1.1.59', 'Tous les modèles Ava'],
+        ['Vertex/Cortex', 'Automatique', 'Main libre complète'],
+        ['Lot IA dynamique', 'Réservé Dev', 'Réservé Dev'],
+        ['SELL Volatility', 'Verrouillé', 'Activable'],
       ],
     },
     {
       section: 'Volatility',
       rows: [
-        ['Objectif session', '$15 max', '$35 max', 'Illimité'],
-        ['BUY Rebond / session', '15 max', '35 max', 'Illimité'],
-        ['BUY ouverts', '4 max', '8 max', 'Illimité'],
-        ['Quota journalier', '4h + pause 4h', '10h + pause 2h', 'Illimité'],
-        ['Renforts', '2 niveaux', '3 niveaux', 'Sans limite commerciale'],
+        ['Objectif session', '$15 max', 'Illimité'],
+        ['BUY Rebond / session', '15 max', 'Illimité'],
+        ['BUY ouverts', '4 max', 'Illimité'],
+        ['Quota journalier', '4h + pause 4h', 'Illimité'],
+        ['Renforts', '2 niveaux', 'Sans limite commerciale'],
       ],
     },
     {
       section: 'Accompagnement',
       rows: [
-        ['Positions manuelles', 'Non inclus', '25 / 7 jours', 'Illimité'],
-        ['Pause nuit', 'Arrêt à 20h', 'Disponible', 'Disponible'],
-        ['Support', 'Prioritaire', 'Renforcé', 'Direct / maximal'],
+        ['Positions manuelles', 'Non inclus', 'Illimité'],
+        ['Pause nuit', 'Arrêt à 20h', 'Disponible'],
+        ['Support', 'Prioritaire', 'Direct / maximal'],
       ],
     },
   ]
@@ -913,7 +891,7 @@ function Pricing() {
 
         <FadeUp delay={0.08}>
           <div className="overflow-x-auto pb-3">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="mx-auto grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
               {plans.map((plan) => (
                 <motion.button
                   key={plan.id}
@@ -998,10 +976,10 @@ function Pricing() {
                   className="overflow-hidden rounded-[28px] border border-white/10 bg-slate-950/70 shadow-2xl shadow-black/30 backdrop-blur-xl"
                 >
                   <div className="overflow-x-auto">
-                    <div className="min-w-[820px]">
-                      <div className="grid grid-cols-[1.35fr_repeat(3,1fr)] border-b border-white/10 bg-white/[0.035] text-sm">
+                    <div className="min-w-[565px]">
+                      <div className="grid grid-cols-[1.35fr_repeat(2,1fr)] border-b border-white/10 bg-white/[0.035] text-sm">
                         <div className="px-5 py-4 text-xs font-black uppercase tracking-widest text-slate-500">Comparatif</div>
-                        {['Pro', 'Ultra', 'Max'].map(plan => (
+                        {['Pro', 'Max'].map(plan => (
                           <div key={plan} className={`px-5 py-4 text-center font-black text-white ${plan === 'Pro' ? 'bg-rose-500/10' : ''}`}>
                             {plan}
                           </div>
@@ -1012,11 +990,10 @@ function Pricing() {
                           <div className="bg-white/[0.055] px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-300">
                             {section.section}
                           </div>
-                          {section.rows.map(([label, pro, ultra, max]) => (
-                            <div key={label} className="grid grid-cols-[1.35fr_repeat(3,1fr)] border-t border-white/[0.06] text-sm">
+                          {section.rows.map(([label, pro, max]) => (
+                            <div key={label} className="grid grid-cols-[1.35fr_repeat(2,1fr)] border-t border-white/[0.06] text-sm">
                               <div className="px-5 py-4 font-semibold text-slate-400">{label}</div>
                               <div className="bg-rose-500/[0.045] px-5 py-4 text-center font-bold text-slate-200">{pro}</div>
-                              <div className="px-5 py-4 text-center font-bold text-slate-200">{ultra}</div>
                               <div className="px-5 py-4 text-center font-bold text-rose-100">{max}</div>
                             </div>
                           ))}

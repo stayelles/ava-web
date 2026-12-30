@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { SUPABASE_URL, SUPABASE_HEADERS } from './constants'
 import CreditPicker from './CreditPicker'
+import { CreditOffers } from './CreditOffers'
 import type { UserData } from './types'
 import {
   GoldStrip,
@@ -10,24 +11,26 @@ import {
   display,
   berlin,
   type GoldStatus,
-
 } from './GoldView'
 
 export function GoldAccount({
   user,
   en,
-  subscription,
-  onScope,
+  enabled,
+  plan,
+  children,
 }: {
   user: UserData
   en: boolean
-  subscription: boolean
-  onScope?: (only: boolean) => void
+  enabled: boolean
+  plan: string | null
+  children: (offers: React.ReactNode) => React.ReactNode
 }) {
   const [info, setInfo] = useState<GoldStatus | null>(null)
   const [lock, setLock] = useState('')
   const [stale, setStale] = useState(false)
   const [period, setPeriod] = useState(1)
+  const [amount, setAmount] = useState('50')
   const dialog = useRef<HTMLDialogElement>(null)
   const initial = useRef(true)
   const t = (fr: string, e: string) => (en ? e : fr)
@@ -48,9 +51,13 @@ export function GoldAccount({
     [user.id, user.ava_session_token],
   )
   function open() {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal()
+    if (dialog.current && !dialog.current.open) {
+      dialog.current.showModal()
+      dialog.current.scrollTop = 0
+    }
   }
   useEffect(() => {
+    if (!enabled) return
     let active = true,
       seq = 0
     const load = async () => {
@@ -67,7 +74,6 @@ export function GoldAccount({
         setInfo(data)
         setStale(false)
         setLock('')
-        onScope?.(data.plan === 'gold_only' || data.plan === 'prepaid')
         if (initial.current && new URLSearchParams(location.search).get('gold') === '1') open()
         initial.current = false
       } catch {
@@ -86,7 +92,8 @@ export function GoldAccount({
       clearInterval(timer)
       window.removeEventListener('focus', load)
     }
-  }, [request, onScope])
+  }, [request, enabled])
+  if (!enabled) return children(null)
   if (lock) return <LockScreen en={en} code={lock} />
   const today = info ? berlin(info.clock) : ''
   const days = (info?.days || []).filter(
@@ -96,21 +103,22 @@ export function GoldAccount({
     (a, d) => ({ earned: a.earned + d.earned, used: a.used + d.used, retained: a.retained + d.retained }),
     { earned: 0, used: 0, retained: 0 },
   )
-  const special = info?.plan === 'custom_max_2'
+  const special = info?.plan === 'custom_max_2' || plan === 'custom_max_2'
+  const limited = plan === 'custom_pro' ? 'Pro' : plan === 'custom_ultra' ? 'Ultra' : plan === 'custom_simple' ? 'Simple' : null
+  const notice = limited ? t(
+    `La recharge ajoute des crédits à votre solde. Elle ne débloque pas Gold pendant votre abonnement ${limited}.`,
+    `A top-up adds credits to your balance. It does not unlock Gold while your ${limited} plan is active.`,
+  ) : ''
   return (
     <>
-      {info?.plan ? (
-        <GoldStrip info={info} en={en} stale={stale} open={open} showToday />
-      ) : (
-        subscription && (
-          <button className="self-start px-4 py-2 text-sm text-amber-200" onClick={open}>
-            {t('Acheter des crédits', 'Buy credits')} ↗
-          </button>
-        )
-      )}
+      {info?.plan && <GoldStrip info={info} en={en} stale={stale} open={open} balanceOnly={!!limited} showToday />}
+      {children(special ? null : <CreditOffers en={en} notice={notice} open={usd => {
+        setAmount(String(usd))
+        open()
+      }} />)}
       <dialog className="gcWallet" ref={dialog} aria-label={t("Crédits Ava","Ava credits")}>
         <div className="gcRow">
-          <h2>{!info?.plan || info.plan==='prepaid' ? t('Crédits Ava','Ava credits') : t('Crédits Gold', 'Gold credits')}</h2>
+          <h2>{limited || !info?.plan || info.plan==='prepaid' ? t('Crédits Ava','Ava credits') : t('Crédits Gold', 'Gold credits')}</h2>
           <button aria-label={t('Fermer', 'Close')} onClick={() => dialog.current?.close()}>
             ×
           </button>
@@ -123,6 +131,7 @@ export function GoldAccount({
             )}
           </p>
         )}
+        {!info && !stale && <p role="status">{t('Chargement du solde…', 'Loading balance…')}</p>}
         {info && (
           <>
             {special ? (
@@ -145,11 +154,11 @@ export function GoldAccount({
                 </div>
                 <p>
                   {t(
-                    '100 crédits = 1 $. Ava prélève 50 % de chaque gain net réalisé en réel sur Boom, Crash et Gold sans abonnement, et sur Gold uniquement avec Max. Les pertes ne compensent pas les gains.',
+                    '100 crédits = 1 $. Sur un compte réel, Ava prélève 50 % de chaque gain net à la clôture sur les marchés à crédit. Sans abonnement, cela concerne Boom, Crash et Gold. Avec Max, seul Gold est facturé en crédits. Les pertes ne compensent pas les gains.',
                     '100 credits = $1. Ava charges 50% per profitable live close on Boom, Crash and Gold without a subscription, and on Gold only with Max. Losses do not offset gains.',
                   )}
                 </p>
-                <CreditPicker recipient={user.email} en={en} request={request} disabled={stale}/>
+                <CreditPicker recipient={user.email} en={en} request={request} disabled={stale} selection={[amount, setAmount]} notice={notice}/>
               </>
             )}
             <div className="gcRow">

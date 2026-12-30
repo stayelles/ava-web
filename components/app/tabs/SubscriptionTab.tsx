@@ -24,6 +24,7 @@ import {
 } from '../constants'
 import { isPro, isCustomPlan, voiceMinutesUsed, voiceMinutesRemaining, voiceQuotaMinutes } from '../types'
 import type { UserData } from '../types'
+import { GoldAccount } from '../GoldAccount'
 import { TradingAccessPanel, type MonthlyAccessPlan } from '../TradingAccessPanel'
 import { BillingDialog, PLAN_STYLE, type DisplayPlanKey } from '../SubscriptionDesign'
 import style from '../SubscriptionDesign.module.css'
@@ -55,6 +56,7 @@ declare global {
 }
 
 interface Props {
+  assistance?: boolean
   user: UserData
   onRefresh?: () => void
   language?: string
@@ -186,7 +188,7 @@ const ALL_PLANS = [
     btnColor: '#fff',
     description: 'Le plan maximal pour volumes élevés, accompagnement et limites sur mesure.',
     features: [
-      'Tout Custom Ultra inclus',
+      'Tout Custom Pro inclus',
       'Limites maximales',
       'Automatisations premium',
       'Configuration complète',
@@ -228,29 +230,29 @@ const CUSTOM_PLAN_COMPARISON = [
   {
     section: 'Profil',
     rows: [
-      { label: 'Capital recommandé', pro: '1 000€ à 3 000€', ultra: '3 000€ à 8 000€', max: '8 000€+', connectedOnly: true },
-      { label: 'Modèles IA', pro: 'Ava 1.1.29 + 1.1.59', ultra: 'Pro + Objective 1h', max: 'Tous les modèles Ava' },
-      { label: 'Superviseur Vertex/Cortex', pro: 'Automatique', ultra: 'Automatique + main libre', max: 'Main libre complète' },
-      { label: 'Lot IA dynamique confiance/capital', pro: 'Réservé Dev', ultra: 'Réservé Dev', max: 'Réservé Dev' },
-      { label: 'SELL Volatility / Burst SELL', pro: 'Verrouillé', ultra: 'Verrouillé', max: 'Activable' },
+      { label: 'Capital recommandé', pro: '1 000€ à 3 000€', max: '8 000€+', connectedOnly: true },
+      { label: 'Modèles IA', pro: 'Ava 1.1.29 + 1.1.59', max: 'Tous les modèles Ava' },
+      { label: 'Superviseur Vertex/Cortex', pro: 'Automatique', max: 'Main libre complète' },
+      { label: 'Lot IA dynamique confiance/capital', pro: 'Réservé Dev', max: 'Réservé Dev' },
+      { label: 'SELL Volatility / Burst SELL', pro: 'Verrouillé', max: 'Activable' },
     ],
   },
   {
     section: 'Volatility',
     rows: [
-      { label: 'Objectif session Volatility', pro: '$15 max', ultra: '$35 max', max: 'Illimité' },
-      { label: 'Boom Rebond BUY par session', pro: '15 BUY max', ultra: '35 BUY max', max: 'Illimité' },
-      { label: 'Boom Rebond BUY ouverts', pro: '4 ouverts max', ultra: '8 ouverts max', max: 'Illimité' },
-      { label: 'Quota Volatility journalier', pro: '4h/jour + pause 4h', ultra: '10h/jour + pause 2h', max: 'Illimité' },
-      { label: 'Renforts contrôlés', pro: '2 niveaux', ultra: '3 niveaux', max: 'Sans limite commerciale' },
+      { label: 'Objectif session Volatility', pro: '$15 max', max: 'Illimité' },
+      { label: 'Boom Rebond BUY par session', pro: '15 BUY max', max: 'Illimité' },
+      { label: 'Boom Rebond BUY ouverts', pro: '4 ouverts max', max: 'Illimité' },
+      { label: 'Quota Volatility journalier', pro: '4h/jour + pause 4h', max: 'Illimité' },
+      { label: 'Renforts contrôlés', pro: '2 niveaux', max: 'Sans limite commerciale' },
     ],
   },
   {
     section: 'Contrôle',
     rows: [
-      { label: 'Positions manuelles', pro: 'Non inclus', ultra: '25 / 7 jours', max: 'Illimité' },
-      { label: 'Pause nuit 19h-04h', pro: 'Arrêt à 20h', ultra: 'Disponible', max: 'Disponible' },
-      { label: 'Support', pro: 'Prioritaire', ultra: 'Renforcé', max: 'Direct / maximal' },
+      { label: 'Positions manuelles', pro: 'Non inclus', max: 'Illimité' },
+      { label: 'Pause nuit 19h-04h', pro: 'Arrêt à 20h', max: 'Disponible' },
+      { label: 'Support', pro: 'Prioritaire', max: 'Direct / maximal' },
     ],
   },
 ]
@@ -294,11 +296,11 @@ const planLabels: Record<string, string> = {
 }
 
 const CUSTOM_PLAN_ORDER = ['custom_simple', 'custom_pro', 'custom_ultra', 'custom_max', 'custom_max_2']
-const CHECKOUT_PLAN_KEYS = ['custom_pro', 'custom_ultra', 'custom_max']
+// Existing Ultra contracts retain their billing and renewal paths.
+const CHECKOUT_PLAN_KEYS = ['custom_pro', 'custom_max']
 const CUSTOM_PLAN_CTA: Record<string, string> = {
   custom_simple: 'Profiter de Simple',
   custom_pro: 'Profiter de Pro',
-  custom_ultra: 'Profiter de Ultra',
   custom_max: 'Profiter de Max',
   custom_max_2: 'Contacter le service Ava',
 }
@@ -591,7 +593,7 @@ function VoiceQuotaBar({ user, pro }: { user: UserData; pro: boolean }) {
   )
 }
 
-export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: Props) {
+export function SubscriptionTab({ user: accessUser, assistance=false, onRefresh, language='fr' }: Props) {
   const user = useMemo(() => accessUser.paid_subscription ? { ...accessUser, ...accessUser.paid_subscription } : accessUser, [accessUser])
 
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
@@ -616,7 +618,7 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
   const activeReferralEntitlement = referralEntitlements.find(entitlement =>
     entitlement.status === 'active' && new Date(entitlement.expires_at) > new Date()
   ) ?? null
-  const referralPlanKey = normalizePlanKey(activeReferralEntitlement?.plan_key ?? null, true)
+  const referralPlanKey = activeReferralEntitlement ? normalizePlanKey(activeReferralEntitlement.plan_key, true) : null
   const referralPlanLabel = referralPlanKey ? planLabels[referralPlanKey] ?? 'Accès Affiliation' : null
 
   useEffect(() => {
@@ -662,6 +664,8 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
   const lastPlanKey = normalizePlanKey(user.subscription_plan, false)
   const paidAccessPlanKey = (pro || custom) ? normalizePlanKey(user.subscription_plan, custom) : null
   const activePlanKey = paidAccessPlanKey ?? referralPlanKey
+  // The account may have temporary access on top of its paid subscription.
+  const creditPlan = isCustomPlan(accessUser) ? normalizePlanKey(accessUser.subscription_plan, true) : activePlanKey
   const activePlanLabel = activePlanKey ? planLabels[activePlanKey] ?? null : null
   const lastPlanLabel = lastPlanKey ? planLabels[lastPlanKey] ?? null : null
   const expiryDate = user.custom_plan_expires_at ?? user.subscription_expires_at
@@ -762,10 +766,10 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
             className="overflow-hidden rounded-3xl border border-white/10 bg-[#1a1c1f]"
           >
             <div className="overflow-x-auto">
-              <div className="min-w-[820px]">
-                <div className="grid grid-cols-[1.35fr_repeat(3,1fr)] border-b border-white/10 bg-white/[0.035] text-sm">
+              <div className="min-w-[565px]">
+                <div className="grid grid-cols-[1.35fr_repeat(2,1fr)] border-b border-white/10 bg-white/[0.035] text-sm">
                   <div className="px-5 py-4 text-xs font-black uppercase tracking-widest text-slate-500">Comparatif</div>
-                  {['Pro', 'Ultra', 'Max'].map(plan => (
+                  {['Pro', 'Max'].map(plan => (
                     <div
                       key={plan}
                       className={`px-5 py-4 text-center font-black text-white ${plan === 'Pro' ? 'bg-lime-300/5' : ''}`}
@@ -782,10 +786,9 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
                     {section.rows
                       .filter(row => includeCapital || !row.connectedOnly)
                       .map(row => (
-                        <div key={row.label} className="grid grid-cols-[1.35fr_repeat(3,1fr)] border-t border-white/[0.06] text-sm">
+                        <div key={row.label} className="grid grid-cols-[1.35fr_repeat(2,1fr)] border-t border-white/[0.06] text-sm">
                           <div className="px-5 py-4 font-semibold text-slate-400">{row.label}</div>
                           <div className="bg-lime-300/[0.035] px-5 py-4 text-center font-bold text-slate-200">{row.pro}</div>
-                          <div className="px-5 py-4 text-center font-bold text-slate-200">{row.ultra}</div>
                           <div className="px-5 py-4 text-center font-bold text-rose-100">{row.max}</div>
                         </div>
                       ))}
@@ -980,7 +983,7 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
   const startNowPaymentsCheckout = async (planOverride?: typeof ALL_PLANS[number]) => {
     const plan = planOverride ?? paymentChoicePlan
     if (!plan || !isNowPaymentsPlan(plan)) {
-      setBillingError('Le paiement crypto est disponible uniquement pour Custom Pro, Ultra et Max.')
+      setBillingError('Le paiement crypto est indisponible pour cette formule.')
       return
     }
     setBillingLoading(true)
@@ -1192,7 +1195,8 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
   }
 
   return (
-    <div className={style.page}>
+    <GoldAccount user={accessUser} en={language==='en'} enabled={!assistance} plan={creditPlan}>
+      {topups => <div className={style.page}>
       <div className={style.container}>
         {accessUser.paid_subscription && accessUser.custom_plan_expires_at && <p className="mb-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-200">
           {language==='en'?'Temporary access':'Avantage temporaire'} · {ALL_PLANS.find(p=>p.key===accessUser.subscription_plan)?.label ?? accessUser.subscription_plan}
@@ -1203,6 +1207,13 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
           <span className={style.heroLabel}><Zap size={13}/>{language==='en'?'More ways to enjoy Ava':'Plus de façons de profiter d’Ava'}</span>
           <h1>{language==='en'?'Your Ava. ':'Votre Ava. '}<span>{language==='en'?'Your pace.':'Votre rythme.'}</span></h1>
           <p>{language==='en'?'Choose your power. Monthly, weekly or in several payments — find the plan that fits.':'Choisissez votre puissance. Au mois, à la semaine ou en plusieurs paiements : trouvez votre formule.'}</p>
+          {topups && <button type="button" className={style.creditJump} onClick={()=>{
+            const section=document.getElementById('ava-credit-packs')
+            section?.focus({preventScroll:true})
+            section?.scrollIntoView({block:'start'})
+          }}>
+            <Coins size={16} aria-hidden />{language==='en'?'Buy credits':'Acheter des crédits'}<ChevronDown size={15} aria-hidden />
+          </button>}
           <div className={style.heroDecor} aria-hidden="true"><span>2×</span><span>3×</span><span>4×</span></div>
         </section>
 
@@ -1220,6 +1231,7 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
         {legacyRenewalSource&&<div className={style.notice}><AlertCircle size={16}/><div><p><strong>Renouvellement à préparer</strong> · Votre accès {legacyRenewalSourceLabel} reste actif jusqu’à son échéance.{legacyRenewalDaysLeft!==null&&legacyRenewalDaysLeft>=0?` ${legacyRenewalDaysLeft} jours restants.`:''}</p><button type="button" onClick={handleLegacyRenewal} disabled={billingLoading} className={style.quietButton}>{user.subscription_source==='paddle'?'Renouveler avec les moyens actuels':'Contacter le support'}<ArrowRight size={13}/></button></div></div>}
 
         <TradingAccessPanel user={user} language={language} onRefresh={onRefresh} monthlyPlans={monthlyPlanOptions}/>
+        {topups}
         <div className="flex justify-center py-5">{renderPlanComparison(true)}</div>
 
         {isSubscribed&&<details id="ava-billing-account" className={style.details}>
@@ -1486,6 +1498,7 @@ export function SubscriptionTab({ user: accessUser, onRefresh, language='fr' }: 
           </div>
         )}
       </AnimatePresence>
-    </div>
+      </div>}
+    </GoldAccount>
   )
 }

@@ -301,3 +301,5 @@
   .gcAmount label { font-size:11px }
   .gcBrands { gap:6px }
 }
+
+.gcWallet .gcPlanNotice { padding:12px 14px; background:#ffce780c; border:1px solid #ffce7833; border-radius:12px; color:#ffda99; line-height:1.55; }

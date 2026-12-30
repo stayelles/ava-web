@@ -16,13 +16,16 @@ const COINS = [
   ['eth.svg','Ethereum','ETH'], ['trx.svg','TRON','TRX'],
 ] as const
 
-export default function CreditPicker({en,recipient,request,disabled=false}:{
+export default function CreditPicker({en,recipient,request,disabled=false,selection,notice}:{
   en:boolean
   recipient:string
   request:(body:Record<string,unknown>)=>Promise<{url:string,amount:number,charge_minor:number}>
   disabled?:boolean
+  selection?:[string, (value:string)=>void]
+  notice?:string
 }) {
-  const [amount,setAmount]=useState('50')
+  const localAmount=useState('50')
+  const [amount,setAmount]=selection ?? localAmount
   const [paying,setPaying]=useState<Provider|null>(null)
   const [failed,setFailed]=useState(false)
   const attempt=useRef<{key:string,id:string}|null>(null)
@@ -60,7 +63,13 @@ export default function CreditPicker({en,recipient,request,disabled=false}:{
       setPaying(null)
     }
   }
+  // Direct checkout links identify the recipient without exposing their plan.
+  const planNotice = notice ?? t(
+    'Une recharge ne débloque pas Gold avec un abonnement Simple, Pro ou Ultra actif.',
+    'A top-up does not unlock Gold on an active Simple, Pro or Ultra plan.',
+  )
   return <section className="gcPurchase">
+    {planNotice && <p className="gcPlanNotice">{planNotice}</p>}
     <p className="gcRecipient">{t('Compte à créditer','Recipient account')} <b>{recipient}</b></p>
     <div className="gcPacks">
       {PACKS.map(n=>{

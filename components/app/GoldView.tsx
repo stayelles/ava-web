@@ -55,18 +55,21 @@ export function GoldStrip({
   en,
   stale,
   showToday,
+  balanceOnly = false,
   open,
 }: {
   info: GoldStatus | null
   en: boolean
   stale: boolean
   showToday?: boolean
+  balanceOnly?: boolean
   open: () => void
 }) {
   if (!info?.plan) return null
   const t = (fr: string, eng: string) => (en ? eng : fr)
   const fmt = (n: number) => display(n, en)
   const special = info.plan === 'custom_max_2'
+  const showCredits = balanceOnly || info.plan === 'prepaid'
   const pct = info.base > 0 ? Math.min(100, Math.floor((100 * info.available) / info.base)) : 0
   const state = stale
     ? 'offline'
@@ -80,7 +83,7 @@ export function GoldStrip({
   const day = info.days.find((d) => d.day === berlin(info.clock))
   const hours = info.hours
   return (
-    <section aria-label={info.plan==='prepaid' ? t('Crédits Ava','Ava credits') : 'Ava Gold'} className={'gcStrip gc-' + state}>
+    <section aria-label={showCredits ? t('Crédits Ava','Ava credits') : 'Ava Gold'} className={'gcStrip gc-' + state}>
       <div className="gcName">
         <svg
           viewBox="0 0 24 24"
@@ -93,7 +96,7 @@ export function GoldStrip({
         >
           <path d="M3 16l4-9h10l4 9v1H3zM7 7l4 3h7M11 10l-2 7" />
         </svg>
-        {info.plan==="prepaid"?t("Crédits","Credits"):"Gold"}
+        {showCredits?t("Crédits","Credits"):"Gold"}
       </div>
       {special ? (
         <strong>{t('Inclus · Spécial', 'Included · Special')}</strong>
@@ -121,7 +124,7 @@ export function GoldStrip({
             <small>{t('Solde', 'Balance')}</small>
             <strong>{fmt(info.balance)}</strong>
           </div>
-          {!stale && !info.blocked && (
+          {!balanceOnly && !stale && !info.blocked && (
             <div
               title={t(
                 'Estimation selon la consommation des dernières 24 h',
@@ -146,7 +149,7 @@ export function GoldStrip({
           <strong>{fmt(day?.earned || 0)} $</strong>
         </div>
       )}
-      {(stale || (!special && info.blocked)) && (
+      {(stale || (!balanceOnly && !special && info.blocked)) && (
         <b role="status">{stale ? t('Hors ligne', 'Offline') : t('Entrées en pause', 'Entries paused')}</b>
       )}
       <button type="button" onClick={open}>
