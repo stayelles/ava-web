@@ -6,7 +6,7 @@ import { Apple, Bot, Compass, Workflow, Cloud, Coins, Mic, MessageSquare, User, 
 import { FaWindows } from 'react-icons/fa'
 import Image from 'next/image'
 import type { AppTab } from './types'
-import { AVA_BRIDGE_EA_VERSION, AVA_DESKTOP_VERSION, DESKTOP_DOWNLOAD_URLS, DOWNLOAD_BASE_URL } from '@/lib/downloads'
+import { MT5_WEBREQUEST_URL, AVA_BRIDGE_EA_VERSION, AVA_DESKTOP_VERSION, DESKTOP_DOWNLOAD_URLS, DOWNLOAD_BASE_URL } from '@/lib/downloads'
 
 const TABS: { id: AppTab; label: string; icon: React.ElementType }[] = [
   { id: 'voice', label: 'Conversation', icon: Mic },
@@ -63,6 +63,34 @@ interface Props {
   userEmail: string
   onLogout: () => void
   language?: string
+}
+
+function BridgeHelp({en}: {en: boolean}) {
+  const [copy, setCopy] = useState<'done' | 'error' | null>(null)
+  async function copyAddress() {
+    try {
+      await navigator.clipboard.writeText(MT5_WEBREQUEST_URL)
+      setCopy('done')
+    } catch { setCopy('error') }
+  }
+  return <section className="mt-4 rounded-xl border border-sky-300/25 bg-sky-950/30 p-3 text-sm text-slate-200">
+    <h3 className="font-bold text-white">{en ? 'Live accounts' : 'Comptes réels'} · AvaBridgeEA {AVA_BRIDGE_EA_VERSION}</h3>
+    <p className="mt-2">{en
+      ? 'In MT5, open Tools → Options → Expert Advisors. Check “Allow WebRequest for listed URL”. Click + and paste this address.'
+      : 'Dans MT5, ouvrez Outils → Options → Expert Consultants. Cochez « Autoriser WebRequest pour les URL listées ». Cliquez sur + et collez cette adresse.'}</p>
+    <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+      <code className="select-text break-all text-sky-100">{MT5_WEBREQUEST_URL}</code>
+      <button type="button" className="rounded-lg bg-sky-200 px-3 py-2 font-bold text-slate-950 hover:bg-sky-100" onClick={copyAddress}>
+        {en ? 'Copy URL' : 'Copier l’URL'}
+      </button>
+    </div>
+    {copy && <p className="mb-2 font-semibold" role="status">{copy === 'done'
+      ? (en ? 'URL copied.' : 'URL copiée.')
+      : (en ? 'Select the address and copy it manually.' : 'Sélectionnez et copiez l’adresse manuellement.')}</p>}
+    <p>{en
+      ? 'Click OK, then “Check without starting” in Ava Desktop. Demo accounts do not require this step.'
+      : 'Validez avec OK, puis cliquez sur « Vérifier sans démarrer » dans Ava Desktop. Cette étape est facultative en démo.'}</p>
+  </section>
 }
 
 export function Sidebar({ activeTab, onTabChange, userEmail, onLogout, language = 'fr' }: Props) {
@@ -267,7 +295,7 @@ export function Sidebar({ activeTab, onTabChange, userEmail, onLogout, language 
           onClick={() => setShowBridgeDownloads(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-white/10 bg-[#070b16] p-5 shadow-2xl shadow-black/40"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[#070b16] p-5 shadow-2xl shadow-black/40"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -319,6 +347,7 @@ export function Sidebar({ activeTab, onTabChange, userEmail, onLogout, language 
                 </a>
               ))}
             </div>
+            <BridgeHelp en={language === 'en'} />
           </div>
         </div>
       )}
